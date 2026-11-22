@@ -41,7 +41,7 @@ export function getAuthErrorMessage(error: unknown): string {
   }
 
   if (typeof data === 'string' && data.trim()) {
-    // Не показуємо користувачу HTML сторінки помилки.
+
     if (!data.trim().startsWith('<')) {
       return data
     }

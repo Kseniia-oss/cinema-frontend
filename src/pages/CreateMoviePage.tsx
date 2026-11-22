@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router'
+import CastEditor from '../features/movies/CastEditor'
 import MoviePosterUpload from '../features/movies/MoviePosterUpload'
 import MovieTrailers from '../features/movies/MovieTrailers'
 import MovieVideoUpload from '../features/movies/MovieVideoUpload'
@@ -83,6 +84,8 @@ export default function CreateMoviePage() {
         </div>
 
         <div className="movie-form-field">
+          <label htmlFor="movie-genre">Жанри</label>
+          <input id="movie-genre" placeholder="Драма, пригоди" {...formik.getFieldProps('genre')} />
           <label htmlFor="movie-description">Опис</label>
           <textarea
             id="movie-description"
@@ -112,6 +115,7 @@ export default function CreateMoviePage() {
         <>
           <MoviePosterUpload key={`poster-${movieId}`} movieId={movieId} />
           <MovieVideoUpload key={`video-${movieId}`} movieId={movieId} />
+          <CastEditor key={movieId} movieId={movieId} />
           <MovieTrailers movieId={movieId} editable />
         </>
       )}

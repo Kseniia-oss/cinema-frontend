@@ -1,0 +1,23 @@
+.rail { scroll-margin-top: 90px; }
+.rail-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.rail-heading h2 { font-size: clamp(20px, 2.4vw, 28px); }
+.rail-more { white-space: nowrap; font-family: var(--font-display); font-size: 14px; text-decoration: none; }
+.rail-body { position: relative; }
+.rail-track {
+  display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x proximity;
+  scrollbar-width: none; padding-block: 6px;
+}
+.rail-track::-webkit-scrollbar { display: none; }
+.rail-item { flex: 0 0 197px; scroll-snap-align: start; }
+.rail-arrow {
+  position: absolute; top: 50%; z-index: 2; width: 36px; height: 36px; transform: translateY(-50%);
+  border: 0; border-radius: 50%; background: rgba(15, 12, 72, 0.85); color: #fff; font-size: 22px; cursor: pointer;
+}
+.rail-arrow--prev { left: -12px; }
+.rail-arrow--next { right: -12px; }
+@media (max-width: 640px) {
+  .rail-item { flex-basis: 155px; }
+  .rail-track { gap: 12px; }
+  .rail-arrow { display: none; }
+}
+@media(max-width:640px){.rail-heading h2{font:600 14px/17px var(--font-body);color:#fff}.rail-track{gap:16px}.rail-item{flex-basis:155px}.rail-item .movie-card{aspect-ratio:155/226}}

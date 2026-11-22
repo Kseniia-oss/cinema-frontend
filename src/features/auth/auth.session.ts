@@ -1,6 +1,6 @@
 import type { AuthResponse } from './auth.types'
 
-const SESSION_KEY = 'cinema.auth.session'
+const SESSION_KEY = import.meta.env.MODE === 'catalog-preview' ? 'astera.preview.session' : 'cinema.auth.session'
 
 export function isAuthResponse(value: unknown): value is AuthResponse {
   if (typeof value !== 'object' || value === null) return false
@@ -24,7 +24,7 @@ export function clearSession(): void {
   try {
     sessionStorage.removeItem(SESSION_KEY)
   } catch {
-    // Сховище може бути недоступним через налаштування браузера.
+    return
   }
 }
 

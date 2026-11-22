@@ -1,4 +1,3 @@
-// Іконка Google з макета (Devicon).
 export default function GoogleIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 128 128" aria-hidden="true">

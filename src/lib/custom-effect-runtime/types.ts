@@ -1,6 +1,3 @@
-// Surface for HTML-in-canvas additions that aren't in the standard lib yet.
-// See: https://github.com/WICG/html-in-canvas
-
 export type HtmlInCanvas = {
   onpaint: ((this: HTMLCanvasElement, ev: PaintEvent) => unknown) | null
   requestPaint: () => void

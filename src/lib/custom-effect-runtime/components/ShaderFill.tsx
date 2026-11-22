@@ -10,7 +10,7 @@ export type ShaderFillProps = {
   height?: number
   className?: string
   style?: CSSProperties
-  // A CSS `mask` value (e.g. `url("…")`) clipping the canvas to the node's vector shape.
+
   mask?: string
 }
 
@@ -23,14 +23,11 @@ export function ShaderFill({
   mask,
 }: ShaderFillProps): JSX.Element | null {
   const [canvas, setCanvas] = useState<HtmlInCanvasElement | null>(null)
-  // Keep the array identity stable so the runtime's setup effect doesn't re-run each render.
+
   const shaders = useMemo(() => [shader], [shader])
   const { error } = useShaderRuntime({ canvas, shaders, hasChildren: false })
   const processedMask = useProcessMaskUrl(mask)
 
-  // Stable ref callback — an inline arrow would re-bind every render, which can cause
-  // React to call the callback with null then with the canvas on each commit, tearing
-  // down and re-acquiring the WebGPU device.
   const canvasRef = useCallback((ref: HTMLCanvasElement | null) => {
     setCanvas(ref as unknown as HtmlInCanvasElement | null)
   }, [])

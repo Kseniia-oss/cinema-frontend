@@ -1,6 +1,3 @@
-/* Сторінки входу за макетом Astera.
-   Спочатку стилі телефона (кадр 393 px), нижче — комп’ютера (кадр 1440 px). */
-
 .auth-screen {
   position: relative;
   min-height: 100vh;
@@ -55,8 +52,6 @@
   flex-direction: column;
   gap: 10px;
 }
-
-/* Поля */
 .auth-input {
   display: flex;
   align-items: center;
@@ -116,8 +111,6 @@
   font: 500 12px/1.35 var(--font-body);
   color: var(--color-error);
 }
-
-/* «Запам’ятати мене» і «Забули пароль?» */
 .auth-options {
   display: flex;
   align-items: center;
@@ -164,8 +157,6 @@
 .auth-link:hover {
   text-decoration: underline;
 }
-
-/* Кнопки */
 .auth-button {
   display: flex;
   align-items: center;
@@ -212,8 +203,6 @@
   background: var(--color-glass);
   color: #f0f0f0;
 }
-
-/* Кнопка «Надіслати повторно», поки йде відлік */
 .auth-button--waiting,
 .auth-button--waiting:disabled {
   background: var(--color-glass);
@@ -259,8 +248,6 @@
   text-align: center;
   color: var(--color-cream);
 }
-
-/* Нижній рядок «Немає акаунта? Зареєструватися» — внизу екрана на телефоні */
 .auth-footer {
   display: flex;
   flex-wrap: wrap;
@@ -278,8 +265,6 @@
   text-decoration: underline;
   text-underline-position: from-font;
 }
-
-/* Кружечок з іконкою (лист, галочка) */
 .auth-status-icon {
   display: flex;
   align-items: center;
@@ -323,8 +308,6 @@
   white-space: nowrap;
   border: 0;
 }
-
-/* ---------- Комп’ютер ---------- */
 @media (min-width: 1024px) {
   .auth-screen {
     display: grid;

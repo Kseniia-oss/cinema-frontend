@@ -39,8 +39,6 @@ function readTokenRoles(accessToken: string): string[] {
   }
 }
 
-// Ролі потрібні лише для того, щоб показати чи сховати сторінки.
-// Справжню перевірку прав робить сервер.
 export function getRoles(session: AuthResponse | null): string[] {
   if (!session) return []
 
@@ -57,3 +55,4 @@ export function hasRole(
 ): boolean {
   return getRoles(session).includes(role)
 }
+export const canEditMovies = (session: AuthResponse | null) => [ROLE_ADMIN, ROLE_CONTENT_MANAGER].some(role => hasRole(session, role))

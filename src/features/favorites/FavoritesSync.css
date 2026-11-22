@@ -1,0 +1,7 @@
+.favorites-sync {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
+  width: min(1200px, calc(100% - 48px)); margin: 16px auto 0; padding: 14px 18px;
+}
+.favorites-sync p { margin: 0; flex: 1 1 320px; font-size: 14px; }
+.favorites-sync-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.favorites-sync-error { color: var(--color-error); }

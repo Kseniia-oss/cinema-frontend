@@ -1,5 +1,3 @@
-// Іконки з макета: Coolicons (ci:show, ci:hide, ci:mail), AT Icons (checkmark), Devicon (Google).
-
 interface IconProps {
   size?: number
 }
