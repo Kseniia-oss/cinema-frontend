@@ -14,7 +14,7 @@ export interface ApiMovie extends FilmInput {
   createdAt: string | null
 }
 
-function parseFilm(data: unknown): ApiMovie {
+export function parseFilm(data: unknown): ApiMovie {
   if (!data || typeof data !== 'object') {
     throw new Error('Некоректна відповідь каталогу.')
   }

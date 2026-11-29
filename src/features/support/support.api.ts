@@ -2,7 +2,7 @@ import { apiClient } from '../../api/apiClient'
 import { candidates, published } from '../../api/publishedRoutes'
 import { readSession } from '../auth/auth.session'
 
-const roots = ['Support','SupportTickets','SupportTicket','Tickets']
+const roots = ['Ticket','Support','SupportTickets','SupportTicket','Tickets']
 export type TicketStatus = 'open' | 'answered' | 'closed' | 'unknown'
 export interface SupportTicket { id: string; subject: string; status: TicketStatus; createdAt: string | null; lastReply: string | null }
 export const STATUS_LABELS: Record<TicketStatus, string> = { open: 'Відкрито', answered: 'Є відповідь', closed: 'Закрито', unknown: 'Статус не вказано' }
@@ -31,10 +31,16 @@ export async function createTicket(subject: string, message: string) {
   const r = await published('post', candidates(roots, ['Create','CreateTicket','']), 'Створення звернень')
   const keys = Object.keys(r.props)
   const titleKey = keys.find(k => ['subject','topic','title'].includes(k.toLowerCase()))
-  const textKey = keys.find(k => ['message','description','text','body','content'].includes(k.toLowerCase()))
-  if (!titleKey || !textKey || r.required.some(k => k !== titleKey && k !== textKey) || r.params.some(p=>p.required)) throw new Error('Форма звернення на сервері має інші обов’язкові поля.')
+  const textKey = keys.find(k => ['firstmessage','message','description','text','body','content'].includes(k.toLowerCase()))
+  if (!titleKey || !textKey || r.required.some(k => k !== titleKey && k !== textKey && k !== 'conversationType') || r.params.some(p=>p.required)) throw new Error('Форма звернення на сервері має інші обов’язкові поля.')
   unchanged(token)
-  const { data, status } = await apiClient.post(r.path, { [titleKey]: subject, [textKey]: message })
+  const body: Record<string, string | number> = { [titleKey]: subject, [textKey]: message }
+  if ('conversationType' in r.props) {
+    const type = import.meta.env.VITE_SUPPORT_TEXT_CONVERSATION_TYPE?.trim()
+    if (!type || !/^[012]$/.test(type)) throw new Error('Надсилання текстових звернень ще не налаштовано.')
+    body.conversationType = Number(type)
+  }
+  const { data, status } = await apiClient.post(r.path, body)
   const object = data && typeof data === 'object' ? data : null
   if (object?.error || object?.errors || object?.success === false || data === false) throw new Error('Сервер відхилив звернення.')
   if ((data == null || data === '') && [200,201,202,204].includes(status)) return
@@ -44,7 +50,7 @@ export async function createTicket(subject: string, message: string) {
 }
 export async function getMyTickets(): Promise<SupportTicket[]> {
   const token = readSession()?.accessToken
-  const r = await published('get', candidates(roots, ['GetMy','GetMyTickets','GetMine','MyTickets','My','Mine','me']), 'Отримання власних звернень')
+  const r = await published('get', candidates(roots, ['GetTicketByUserId','GetMy','GetMyTickets','GetMine','MyTickets','My','Mine','me']), 'Отримання власних звернень')
   if (r.params.some(p => p.required)) throw new Error('Формат списку звернень відрізняється.')
   unchanged(token)
   const { data } = await apiClient.get(r.path)

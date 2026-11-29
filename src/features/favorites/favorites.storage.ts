@@ -1,4 +1,4 @@
-const KEY = import.meta.env.MODE === 'catalog-preview' ? 'astera.preview.favorites' : 'cinema.favorites.guest'
+const KEY = import.meta.env.MODE === 'week-preview' ? 'astera.week29.favorites' : import.meta.env.MODE === 'catalog-preview' ? 'astera.preview.favorites' : 'cinema.favorites.guest'
 
 export function readGuestFavorites(): string[] {
   try {

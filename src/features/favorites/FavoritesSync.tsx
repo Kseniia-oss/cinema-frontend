@@ -1,61 +1,30 @@
 import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
-import {
-  clearFavoritesNotice,
-  dismissSyncPrompt,
-  favoritesReset,
-  loadServerFavorites,
-  syncGuestFavorites,
-} from './favoritesSlice'
+import { clearFavoritesNotice, favoritesReset, refreshAccountFavorites } from './favoritesSlice'
 import './FavoritesSync.css'
 
 export default function FavoritesSync() {
   const dispatch = useAppDispatch()
-  const token = useAppSelector((state) => state.auth.session?.accessToken)
-  const { guestIds, serverLoaded, syncPrompt, syncing, notice, error } = useAppSelector(
-    (state) => state.favorites,
-  )
+  const token = useAppSelector(s => s.auth.session?.accessToken)
+  const { guestIds, serverLoaded, syncing, loadId, notice, error } = useAppSelector(s => s.favorites)
 
   useEffect(() => {
-    if (token) void dispatch(loadServerFavorites())
+    if (token) void dispatch(refreshAccountFavorites())
     else dispatch(favoritesReset())
   }, [dispatch, token])
 
-  const newCount = guestIds.length
-  const showPrompt = Boolean(token) && syncPrompt && newCount > 0
-
-  if (!token || (!showPrompt && !notice && (!error || !serverLoaded))) return null
+  if (!token || (!syncing && !notice && !(error && (guestIds.length || serverLoaded)))) return null
 
   return (
     <div className="favorites-sync glass" role="status" aria-live="polite">
-      {showPrompt && (
-        <>
-          <p>
-            На цьому пристрої є обрані фільми до входу: {newCount}. Додати їх до акаунта?
-            Дублікатів не буде, а наявне обране збережеться.
-          </p>
-          <div className="favorites-sync-actions">
-            <button type="button" className="btn" disabled={syncing}
-              onClick={() => void dispatch(syncGuestFavorites())}>
-              {syncing ? 'Об’єднуємо…' : 'Об’єднати'}
-            </button>
-            <button type="button" className="btn btn--glass" disabled={syncing}
-              onClick={() => dispatch(dismissSyncPrompt())}>
-              Не зараз
-            </button>
-          </div>
-        </>
-      )}
-
+      {syncing && <p>Додаємо гостьове обране до твого акаунта…</p>}
       {notice && <p>{notice}</p>}
-      {error && <p className="favorites-sync-error" role="alert">{error}</p>}
-
-      {!showPrompt && (notice || error) && (
-        <button type="button" className="btn btn--glass"
-          onClick={() => dispatch(clearFavoritesNotice())}>
-          Закрити
-        </button>
-      )}
+      {error && <p role="alert">{error}</p>}
+      {error && guestIds.length > 0 ? (
+        <button type="button" className="btn" disabled={Boolean(loadId) || syncing}
+          onClick={() => void dispatch(refreshAccountFavorites())}>Повторити синхронізацію</button>
+      ) : (notice || error) && <button type="button" className="btn btn--glass"
+        onClick={() => dispatch(clearFavoritesNotice())}>Закрити</button>}
     </div>
   )
 }

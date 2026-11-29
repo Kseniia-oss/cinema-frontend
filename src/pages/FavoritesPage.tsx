@@ -1,5 +1,5 @@
 import { useAppDispatch } from '../app/hooks'
-import { loadServerFavorites } from '../features/favorites/favoritesSlice'
+import { refreshAccountFavorites } from '../features/favorites/favoritesSlice'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import FavoriteButton from '../components/FavoriteButton'
@@ -34,7 +34,7 @@ export default function FavoritesPage() {
       )}
 
       {loggedIn && !ready && accountError ? (
-        <div className="state-box"><p role="alert">{accountError}</p><button className="btn" onClick={() => void dispatch(loadServerFavorites())}>Спробувати ще раз</button></div>
+        <div className="state-box"><p role="alert">{accountError}</p><button className="btn" onClick={() => void dispatch(refreshAccountFavorites())}>Спробувати ще раз</button></div>
       ) : isLoading || !ready ? (
         <div className="state-box" role="status"><p>Завантажуємо обране…</p></div>
       ) : error ? (

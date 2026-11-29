@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useHomeMovies } from '../features/movies/useHomeMovies'
 import { SORT_OPTIONS, YEAR_RANGES, useCatalog, type CatalogSort } from '../features/movies/useCatalog'
 import MovieCard from '../components/MovieCard'
 import './CatalogPage.css'
@@ -17,9 +16,9 @@ function pageList(current: number, total: number): (number | '…')[] {
 }
 
 export default function CatalogPage() {
-  const { movies, isLoading, error, retryLoading } = useHomeMovies()
   const [open, setOpen] = useState(false)
-  const catalog = useCatalog(movies)
+  const catalog = useCatalog()
+  const { movies, isLoading, error, retryLoading } = catalog
 
   return (
     <div className="catalog-page">
@@ -36,8 +35,13 @@ export default function CatalogPage() {
           <fieldset>
             <legend>Рік</legend>
             <label className="radio">
-              <input type="radio" name="year" checked={catalog.yearId === ''} onChange={() => catalog.setYear('')} />
+              <input type="radio" name="year" checked={!catalog.yearId && !catalog.exactYear} onChange={() => catalog.setYear('')} />
               <span>Усі</span>
+            </label>
+            <label>Точний рік
+              <input className="catalog-sort" type="text" inputMode="numeric" maxLength={4}
+                placeholder="Наприклад, 1994" value={catalog.exactYear} aria-label="Точний рік"
+                onChange={e => catalog.setExactYear(e.target.value.replace(/[^0-9]/g, ''))} />
             </label>
             <div className="radio-grid">
               {YEAR_RANGES.map((range) => (
@@ -105,7 +109,9 @@ export default function CatalogPage() {
             </select>
           </div>
 
-          {isLoading ? (
+          {catalog.invalidYear ? (
+            <div className="state-box" role="status">Введи рік із чотирьох цифр.</div>
+          ) : isLoading ? (
             <div className="state-box" role="status"><p>Завантажуємо фільми…</p></div>
           ) : error ? (
             <div className="state-box">
@@ -113,7 +119,7 @@ export default function CatalogPage() {
               <p role="alert">{error}</p>
               <button type="button" className="btn" onClick={retryLoading}>Спробувати ще раз</button>
             </div>
-          ) : movies.length === 0 ? (
+          ) : movies.length === 0 && !catalog.hasFilters ? (
             <div className="state-box" role="status">
               <h3>Каталог поки порожній</h3>
               <p>Фільми з’являться тут після додавання.</p>

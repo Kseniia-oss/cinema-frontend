@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import axios from 'axios'
-import type { RootState } from '../../app/store'
+import type { AppDispatch, RootState } from '../../app/store'
 import { apiError } from '../../api/apiError'
 import { sessionEnded, sessionStarted } from '../auth/authSlice'
 import { addServerFavorite, getServerFavorites, removeServerFavorite } from './favorites.api'
@@ -10,7 +10,7 @@ import { readGuestFavorites, writeGuestFavorites } from './favorites.storage'
 type Config = { state: RootState; rejectValue: string }
 const initial = () => ({
   guestIds: readGuestFavorites(), serverIds: [] as string[], serverLoaded: false,
-  syncPrompt: false, syncing: false, notice: '', error: '', loadId: '', syncId: '',
+  syncing: false, notice: '', error: '', loadId: '', syncId: '',
   busy: {} as Record<string, string>,
 })
 const conflict = (e: unknown) => axios.isAxiosError(e) && e.response?.status === 409
@@ -26,12 +26,19 @@ export const loadServerFavorites = createAsyncThunk<string[], void, Config>(
 
 export const toggleFavorite = createAsyncThunk<boolean, string, Config>(
   'favorites/toggle', async (id, { getState, rejectWithValue }) => {
+    const token = getState().auth.session?.accessToken
     const adding = !getState().favorites.serverIds.includes(id)
     try {
       if (adding) await addServerFavorite(id)
       else await removeServerFavorite(id)
+      if (getState().auth.session?.accessToken !== token) throw new Error('Сесію змінено.')
+      if ((await getServerFavorites()).includes(id) !== adding) throw new Error('Сервер ще не підтвердив зміну обраного. Онови список.')
       return adding
     } catch (e) {
+      if (getState().auth.session?.accessToken !== token) return rejectWithValue('Сесію змінено.')
+      if (!adding && axios.isAxiosError(e) && e.response?.status === 404) {
+        try { if (!(await getServerFavorites()).includes(id)) return false } catch { return rejectWithValue(apiError(e)) }
+      }
       if (adding && conflict(e)) {
         try { if ((await getServerFavorites()).includes(id)) return true } catch { return rejectWithValue(apiError(e)) }
       }
@@ -48,7 +55,7 @@ export const syncGuestFavorites = createAsyncThunk<{ ids: string[]; confirmed: s
     const original = [...getState().favorites.guestIds]
     const current = () => getState().favorites.syncId === requestId && Boolean(getState().auth.session)
     try {
-      const existing = new Set(await getServerFavorites())
+      const existing = new Set(getState().favorites.serverIds)
       let message = ''
       for (const id of original) {
         if (!current()) return rejectWithValue('Сесію змінено.')
@@ -61,7 +68,7 @@ export const syncGuestFavorites = createAsyncThunk<{ ids: string[]; confirmed: s
     } catch (e) { return rejectWithValue(apiError(e)) }
   }, { condition: (_, { getState }) => {
     const s = getState()
-    return Boolean(s.auth.session && s.favorites.serverLoaded && !s.favorites.syncing && !s.favorites.loadId && !Object.keys(s.favorites.busy).length)
+    return Boolean(s.auth.session && s.favorites.guestIds.length > 0 && s.favorites.serverLoaded && !s.favorites.syncing && !s.favorites.loadId && !Object.keys(s.favorites.busy).length)
   } },
 )
 
@@ -72,7 +79,6 @@ const slice = createSlice({
       s.guestIds = s.guestIds.includes(a.payload) ? s.guestIds.filter(id => id !== a.payload) : [...s.guestIds, a.payload]
       writeGuestFavorites(s.guestIds)
     },
-    dismissSyncPrompt(s) { s.syncPrompt = false },
     clearFavoritesNotice(s) { s.notice = ''; if (s.serverLoaded) s.error = '' },
     favoritesReset: s => ({ ...initial(), guestIds: s.guestIds }),
   },
@@ -82,7 +88,7 @@ const slice = createSlice({
       .addCase(loadServerFavorites.pending, (s, a) => { s.loadId = a.meta.requestId; s.error = '' })
       .addCase(loadServerFavorites.fulfilled, (s, a) => {
         if (s.loadId !== a.meta.requestId) return
-        s.loadId = ''; s.serverLoaded = true; s.serverIds = a.payload; s.syncPrompt = s.guestIds.length > 0
+        s.loadId = ''; s.serverLoaded = true; s.serverIds = a.payload
       })
       .addCase(loadServerFavorites.rejected, (s, a) => {
         if (s.loadId !== a.meta.requestId) return
@@ -93,6 +99,10 @@ const slice = createSlice({
         const id = a.meta.arg
         if (s.busy[id] !== a.meta.requestId) return
         delete s.busy[id]
+        if (s.guestIds.includes(id)) {
+          s.guestIds = s.guestIds.filter(x => x !== id)
+          writeGuestFavorites(s.guestIds)
+        }
         s.serverIds = a.payload ? [...new Set([...s.serverIds, id])] : s.serverIds.filter(x => x !== id)
       })
       .addCase(toggleFavorite.rejected, (s, a) => {
@@ -105,8 +115,7 @@ const slice = createSlice({
         s.syncId = ''; s.syncing = false; s.serverIds = a.payload.ids
         s.guestIds = s.guestIds.filter(id => !a.payload.confirmed.includes(id))
         writeGuestFavorites(s.guestIds)
-        s.syncPrompt = s.guestIds.length > 0
-        if (s.syncPrompt) s.error = 'Неперенесені фільми залишилися на цьому пристрої. ' + a.payload.message
+        if (s.guestIds.length) s.error = 'Неперенесені фільми залишилися на цьому пристрої. ' + a.payload.message
         else s.notice = 'Обране з цього пристрою об’єднано з акаунтом.'
       })
       .addCase(syncGuestFavorites.rejected, (s, a) => {
@@ -115,5 +124,11 @@ const slice = createSlice({
       })
   },
 })
-export const { toggleGuest, dismissSyncPrompt, clearFavoritesNotice, favoritesReset } = slice.actions
+export const { toggleGuest, clearFavoritesNotice, favoritesReset } = slice.actions
+export const refreshAccountFavorites = () => async (dispatch: AppDispatch, getState: () => RootState) => {
+  const token = getState().auth.session?.accessToken
+  const result = await dispatch(loadServerFavorites())
+  if (loadServerFavorites.fulfilled.match(result) && token === getState().auth.session?.accessToken && getState().favorites.guestIds.length)
+    await dispatch(syncGuestFavorites())
+}
 export default slice.reducer
