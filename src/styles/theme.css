@@ -1,4 +1,3 @@
-/* Кольори, шрифти й градієнти з макета Astera (Figma) */
 :root {
   --font-display: 'Unbounded', 'Montserrat', sans-serif;
   --font-body: 'Montserrat', sans-serif;
@@ -19,8 +18,6 @@
   );
   --gradient-button-mobile: linear-gradient(90deg, #5d015c, #0f0c48);
   --gradient-outline: linear-gradient(90deg, #2e0a6c, #751577);
-
-  /* Кольори фону «Moving gradient», поки шейдер ще не завантажився */
   --background-1: #0f001c;
   --background-2: #100d45;
   --background-3: #010015;

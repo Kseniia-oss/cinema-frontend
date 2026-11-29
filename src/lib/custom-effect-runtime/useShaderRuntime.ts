@@ -33,8 +33,7 @@ class RuntimeState {
   renderScale: number
   output: GPUTexture | null = null
   shaderData: ShaderData[] = []
-  // An array of 2 textures that we alternate between for rendering multiple shaders
-  // in sequence.
+
   intermediateTextures: GPUTexture[] = []
 
   _time = 0
@@ -42,7 +41,6 @@ class RuntimeState {
   _frame = 0
   _mousePosition: MousePosition = { x: 0, y: 0, down: false }
 
-  // Driven by each shader's manifest (see DEFAULT_MANIFEST); set when effects are applied.
   isAnimated = false
   usesMouse = false
 
@@ -79,8 +77,6 @@ class RuntimeState {
     })
   }
 
-  // This is a no-op if input is null or if the input texture dimensions already matches the
-  // existing intermediate texture dimensions.
   updateIntermediateTextures() {
     if (!this.input) {
       return
@@ -89,7 +85,6 @@ class RuntimeState {
     const { width, height } = this.input
     const currentIntermediateTextures = this.intermediateTextures
 
-    // Do not recreate intermediate textures if canvas size hasn't changed.
     if (
       currentIntermediateTextures[0]?.width === width &&
       currentIntermediateTextures[0]?.height === height
@@ -114,8 +109,6 @@ export const DEFAULT_MANIFEST: Manifest = {
   name: '',
 }
 
-// Wrapper for the current draw API and both versions of the earlier copy API.
-// See https://github.com/WICG/html-in-canvas/issues/174.
 function copyElementImageToInputTexture(content: Element, runtime: RuntimeState) {
   if (!runtime.input) {
     throw new Error('Cannot copy to null input texture')
@@ -136,7 +129,7 @@ function copyElementImageToInputTexture(content: Element, runtime: RuntimeState)
       )
       return
     } catch (error) {
-      // Older HTML-in-Canvas implementations use copyElementImageToTexture.
+
       if (!queue.copyElementImageToTexture) {
         throw error
       }
@@ -170,12 +163,6 @@ function copyElementImageToInputTexture(content: Element, runtime: RuntimeState)
   }
 }
 
-/**
- * Drives the WebGPU render loop for a stack of shader effects against a single canvas. Shared
- * by ShaderEffect (optionally with a rasterized DOM subtree) and ShaderFill (procedural only).
- * - canvas / contentRef: the render target and, when hasChildren, the subtree to rasterize
- * - shaders / hasChildren: the effect chain and whether an input texture is sourced from the DOM
- */
 export function useShaderRuntime({
   canvas,
   shaders,
@@ -196,12 +183,9 @@ export function useShaderRuntime({
   const stopClockRef = useRef<() => void>(() => {})
   const schedulePaintRef = useRef<() => void>(() => {})
   const isDirtiedRef = useRef(true)
-  // The shared WebGPU device is initialized once and reused across every effect.
+
   const { device, error: deviceError } = useWebGPUDevice()
-  // Per-canvas context setup failures (missing context, HTML-in-Canvas unsupported, texture
-  // allocation) are not generally retryable, so `error` is a one-way latch and there is
-  // intentionally no recovery path. Per-frame render failures are treated as transient (see
-  // onpaint catch below) and don't flip this latch.
+
   const [error, setError] = useState<Error | null>(null)
   const [deviceReady, setDeviceReady] = useState(false)
 
@@ -244,10 +228,7 @@ export function useShaderRuntime({
     }
 
     renderCoreRef.current = () => {
-      // Skip until the current effect's setup() has completed. Otherwise an early paint
-      // (e.g. from a params-sync requestPaint() before the setup useEffect has run, or
-      // immediately after an effect swap) would call render() against an uninitialized
-      // pipeline state.
+
       if (!setupCompleteRef.current) {
         return
       }
@@ -270,10 +251,7 @@ export function useShaderRuntime({
           effect.render(runtime.gpu.device, runtime.getShaderState(idx))
         })
       } catch (e) {
-        // Render-path failures are treated as transient — e.g. "No cached paint record
-        // for element" on the very first paint before the browser has produced a paint
-        // record for the content subtree, or a briefly detached element. The next paint
-        // typically succeeds, so we log and continue rather than latching the error.
+
         console.warn('Failed to render effect', e)
         return
       }
@@ -285,8 +263,6 @@ export function useShaderRuntime({
     }
   })
 
-  // Configure the canvas context and allocate the input texture against the shared device.
-  // Survives effect swaps; re-runs when the canvas or device changes.
   useEffect(() => {
     if (!canvas || !device) {
       return
@@ -298,9 +274,6 @@ export function useShaderRuntime({
         throw new Error('Failed to get WebGPU context.')
       }
 
-      // Check for either HTML-in-Canvas queue method.
-      // Only required when there are children to copy into the input texture; pure-GPU
-      // effects with no DOM content leave the input as an empty (zeroed) texture.
       if (
         hasChildren &&
         !('drawElementImageToTexture' in device.queue) &&
@@ -320,11 +293,6 @@ export function useShaderRuntime({
       )
       canvas.width = size.width
       canvas.height = size.height
-      // RENDER_ATTACHMENT is mandatory on the destination of
-      // HTML-in-Canvas in Chrome's implementation. Without it,
-      // the call doesn't throw but silently writes nothing — the texture
-      // stays zeroed. (Dawn emits "Destination texture needs to have CopyDst
-      // and RenderAttachment usage." as a warning, but no exception.)
 
       input = device.createTexture({
         label: 'Shader runtime initial input texture',
@@ -340,8 +308,7 @@ export function useShaderRuntime({
       isDirtiedRef.current = true
       setDeviceReady(true)
     } catch (e) {
-      // Destroy the input texture if it was created before the throw. The shared device is
-      // owned by useWebGPUDevice and is intentionally left alive.
+
       input?.destroy()
       console.warn('Failed to initialize shader runtime', e)
       setError(e instanceof Error ? e : new Error(String(e)))
@@ -361,9 +328,6 @@ export function useShaderRuntime({
     }
   }, [canvas, hasChildren, device])
 
-  // Run effect-specific setup. Resets per-effect bookkeeping but keeps the device.
-  // setupCompleteRef gates onpaint so render() can never observe a half-initialized
-  // effect (e.g. between an effect swap and its setup running).
   useEffect(() => {
     if (!deviceReady) {
       return
@@ -378,7 +342,7 @@ export function useShaderRuntime({
     runtime._deltaTime = 0
     runtime._frame = 0
     runtime.output = null
-    // Animation and mouse wiring are declared by each shader's manifest, not probed at runtime.
+
     runtime.isAnimated = shaders.some((effect) => (effect.manifest ?? DEFAULT_MANIFEST).isAnimated)
     runtime.usesMouse = shaders.some((effect) => (effect.manifest ?? DEFAULT_MANIFEST).usesMouse)
     runtime.shaderData = shaders.map((effect) => {
@@ -418,7 +382,6 @@ export function useShaderRuntime({
     }
   }, [canvas, deviceReady, hasChildren])
 
-  // Track device-pixel size so the canvas grid stays crisp.
   useEffect(() => {
     if (!canvas || !deviceReady || !device) {
       return
@@ -441,7 +404,6 @@ export function useShaderRuntime({
         runtime.renderScale = size.renderScale
       }
 
-      // Recreate the scratch input texture after resize.
       runtime.input?.destroy()
       try {
         runtime.input = runtime.gpu.device.createTexture({
@@ -480,8 +442,6 @@ export function useShaderRuntime({
       runtime._mousePosition.y = ((e.clientY - rect.top) * canvas.height) / rect.height
     }
 
-    // The rAF clock already repaints animated effects, so only repaint here when
-    // it isn't running (a mouse-only, non-animated effect).
     const repaint = () => {
       if (rafRef.current == null) {
         schedulePaintRef.current()

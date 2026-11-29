@@ -3,7 +3,7 @@ import { useAppSelector } from '../../app/hooks'
 import { hasRole } from './roles'
 
 interface RequireRoleProps {
-  role: string
+  role: string[]
   message: string
 }
 
@@ -14,7 +14,7 @@ export default function RequireRole({ role, message }: RequireRoleProps) {
     return <Navigate to="/login" replace />
   }
 
-  if (!hasRole(session, role)) {
+  if (!role.some(r => hasRole(session, r))) {
     return (
       <section className="page">
         <h1>403 — Недостатньо прав</h1>

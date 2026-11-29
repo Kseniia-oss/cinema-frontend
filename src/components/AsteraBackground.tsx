@@ -1,13 +1,11 @@
-import { ShaderFill } from '../lib/custom-effect-runtime/index'
+import { ShaderFill } from '../lib/custom-effect-runtime/components/ShaderFill'
 import {
   setup,
   render,
   manifest,
-} from '../lib/custom-effects/CodeComponentId_8ce92017e53431a2f04b3574f4ba7c98f6f55f1e_7037'
+} from '../lib/custom-effects/astera-gradient.js'
 import './AsteraBackground.css'
 
-// Параметри фону «Moving gradient» з макета (однакові для телефона й комп’ютера).
-// Об’єкт створюється один раз, щоб шейдер не перезапускався при кожному рендері.
 const backgroundShader = {
   setup,
   render,

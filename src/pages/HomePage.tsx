@@ -1,155 +1,68 @@
-import { Link } from 'react-router'
-import MovieCard from '../components/MovieCard'
+import { useEffect, useMemo } from 'react'
+import { useLocation } from 'react-router'
+import { useAppSelector } from '../app/hooks'
+import { progress } from '../features/movies/watchProgress'
+import HomeCast from '../features/movies/HomeCast'
+import HeroCarousel from '../components/HeroCarousel'
+import MovieRail from '../components/MovieRail'
 import { useHomeMovies } from '../features/movies/useHomeMovies'
 import './HomePage.css'
 
 export default function HomePage() {
-  const {
-    searchQuery,
-    setSearchQuery,
-    filteredMovies,
-    totalMovies,
-    isLoading,
-    error,
-    resetFilters,
-    retryLoading,
-  } = useHomeMovies()
+  const { movies, isLoading, error, retryLoading } = useHomeMovies()
+  const { hash } = useLocation()
+
+  const account = useAppSelector(s => s.auth.session?.email)
+  const continued = useMemo(() => {
+    const positions = progress(account)
+    return movies.filter(m => positions[m.id]).sort((a,b) => positions[b.id].updated - positions[a.id].updated)
+  }, [movies, account])
+  const byRating = useMemo(
+    () => [...movies].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)),
+    [movies],
+  )
+  const byYear = useMemo(() => [...movies].sort((a, b) => b.year - a.year), [movies])
+
+  useEffect(() => {
+    if (isLoading || !hash) return
+    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
+  }, [hash, isLoading])
+
+  if (isLoading) {
+    return <div className="state-box" role="status"><p>Завантажуємо фільми…</p></div>
+  }
+
+  if (error) {
+    return (
+      <div className="state-box">
+        <h3>Не вдалося завантажити каталог</h3>
+        <p role="alert">{error}</p>
+        <button type="button" className="btn" onClick={retryLoading}>Спробувати ще раз</button>
+      </div>
+    )
+  }
+
+  if (movies.length === 0) {
+    return (
+      <div className="state-box" role="status">
+        <h3>Каталог поки порожній</h3>
+        <p>Фільми з’являться тут після додавання.</p>
+      </div>
+    )
+  }
 
   return (
     <div className="home-page">
-      <section className="home-hero" aria-labelledby="home-title">
-        <div className="home-hero-content">
-          <p className="home-eyebrow">Твій вечір починається тут</p>
 
-          <h1 id="home-title">Історії, які захоплюють</h1>
+      <HeroCarousel movies={byRating.slice(0, 5)} />
 
-          <p className="home-hero-description">
-            Знаходь фільми для свого настрою та відкривай нові історії.
-          </p>
+      <MovieRail id="continue" title="Продовжити перегляд" movies={continued.slice(0,12)} />
+      <MovieRail id="recommended" title="Рекомендовано для вас" movies={byRating.length > 12 ? byRating.slice(8,20) : byRating.slice(0,8)} />
 
-          <div className="home-hero-actions">
-            <a
-              href="#home-movies"
-              className="home-button home-button-dark"
-            >
-              Обрати фільм
-            </a>
+      <MovieRail id="popular" title="Популярне" movies={byRating.slice(0, 12)} />
 
-            <Link
-              to="/register"
-              className="home-button home-button-light"
-            >
-              Створити акаунт
-            </Link>
-          </div>
-        </div>
-
-        <div className="home-hero-placeholder" aria-hidden="true">
-          <svg
-            width="72"
-            height="72"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            strokeLinejoin="round"
-          >
-            <rect x="2" y="4" width="20" height="16" rx="3" />
-            <path d="m10 8 6 4-6 4V8Z" />
-          </svg>
-        </div>
-      </section>
-
-      <section
-        id="home-movies"
-        className="home-movies"
-        aria-labelledby="movies-title"
-        aria-busy={isLoading}
-      >
-        <div className="home-section-heading">
-          <div>
-            <h2 id="movies-title">Обери, що подивитися</h2>
-            <p>Знайди фільм для свого вечора.</p>
-          </div>
-        </div>
-
-        {isLoading ? (
-          <div className="home-empty" role="status">
-            <p>Завантажуємо фільми…</p>
-          </div>
-        ) : error ? (
-          <div className="home-empty">
-            <h3>Не вдалося завантажити каталог</h3>
-            <p role="alert">{error}</p>
-
-            <button
-              type="button"
-              className="home-button home-button-dark"
-              onClick={retryLoading}
-            >
-              Спробувати ще раз
-            </button>
-          </div>
-        ) : totalMovies === 0 ? (
-          <div className="home-empty" role="status">
-            <h3>Каталог поки порожній</h3>
-            <p>Фільми з’являться тут після додавання.</p>
-          </div>
-        ) : (
-          <>
-            <div className="home-filters">
-              <div className="home-filter-field">
-                <label htmlFor="movie-search">
-                  Пошук за назвою
-                </label>
-
-                <input
-                  id="movie-search"
-                  type="search"
-                  placeholder="Введіть назву фільму"
-                  value={searchQuery}
-                  onChange={(event) =>
-                    setSearchQuery(event.target.value)
-                  }
-                />
-              </div>
-
-              <button
-                type="button"
-                className="home-button home-button-light"
-                onClick={resetFilters}
-              >
-                Скинути
-              </button>
-            </div>
-
-            <p className="home-results-count" role="status">
-              Знайдено: {filteredMovies.length}
-            </p>
-
-            {filteredMovies.length > 0 ? (
-              <div className="home-movie-grid">
-                {filteredMovies.map((movie) => (
-                  <MovieCard key={movie.id} movie={movie} />
-                ))}
-              </div>
-            ) : (
-              <div className="home-empty">
-                <h3>Нічого не знайдено</h3>
-                <p>Спробуй іншу назву або очисть пошук.</p>
-
-                <button
-                  type="button"
-                  className="home-button home-button-dark"
-                  onClick={resetFilters}
-                >
-                  Показати всі фільми
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      <HomeCast movies={movies} />
+      <MovieRail id="new" title="Новинки" movies={byYear.slice(0, 12)} />
     </div>
   )
 }

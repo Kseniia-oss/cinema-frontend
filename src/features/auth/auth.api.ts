@@ -3,7 +3,7 @@ import type { AuthRequest, AuthResponse } from './auth.types'
 import { normalizeSession } from './normalizeSession'
 
 export async function registerUser(values: AuthRequest): Promise<void> {
-  // Після реєстрації сервер повертає текст «Check your email».
+
   await apiClient.post('/api/Auth/register', values)
 }
 
@@ -41,8 +41,13 @@ export async function logoutUser(session: AuthResponse): Promise<void> {
 export async function confirmEmail(
   email: string,
   token: string,
-): Promise<void> {
-  await apiClient.post('/api/Auth/ConfirmEmail', null, {
-    params: { email, token },
-  })
+): Promise<AuthResponse | null> {
+  const { data } = await apiClient.post<unknown>(
+    '/api/Auth/ConfirmEmail',
+    null,
+    { params: { email, token } },
+  )
+
+  if (data == null || data === '' || (typeof data === 'string' && /^(email (?:is )?confirmed|пошту підтверджено)[.!]?$/i.test(data.trim()))) return null
+  return normalizeSession(data)
 }

@@ -14,8 +14,6 @@ export function useResetPasswordForm() {
   const linkEmail = params.get('email') ?? ''
   const linkToken = params.get('token') ?? ''
 
-  // Якщо людина прийшла за посиланням із листа, пошта й код уже є в адресі.
-  // Якщо ні — показуємо поля, щоб вставити код вручну.
   const needsCode = !linkEmail || !linkToken
 
   const formik = useFormik<ResetValues>({

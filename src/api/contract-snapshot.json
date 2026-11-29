@@ -1,0 +1,26 @@
+{
+  "paths": {
+    "/api/Ticket/CreateTicket": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "topic": {},
+                  "firstMessage": {},
+                  "filePath": {},
+                  "conversationType": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Ticket/GetTicketByUserId": {
+      "get": {}
+    }
+  }
+}

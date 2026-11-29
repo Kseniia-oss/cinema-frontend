@@ -1,33 +1,71 @@
-import { NavLink, Outlet } from 'react-router'
+import { useState, type FormEvent } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAppSelector } from '../app/hooks'
 import { useLogout } from '../features/auth/useLogout'
-import { hasRole, ROLE_CONTENT_MANAGER } from '../features/auth/roles'
+import { canEditMovies } from '../features/auth/roles'
+import AdminShell from './AdminShell'
+import AsteraBackground from '../components/AsteraBackground'
+import FavoritesSync from '../features/favorites/FavoritesSync'
+import logo from '../assets/astera-logo.svg'
 import './MainLayout.css'
 
 export default function MainLayout() {
   const session = useAppSelector((state) => state.auth.session)
   const { handleLogout, isLoggingOut, logoutNotice } = useLogout()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [query, setQuery] = useState('')
 
+  function handleSearch(event: FormEvent) {
+    event.preventDefault()
+    const q = query.trim()
+    navigate(q ? `/catalog?q=${encodeURIComponent(q)}` : '/catalog')
+  }
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return <AdminShell />
   return (
     <div className="app-layout">
+      <AsteraBackground />
+
       <header className="site-header">
         <div className="container header-content">
-          <NavLink to="/" className="logo">Cinema</NavLink>
+          <Link to="/" className="logo" aria-label="Astera — на головну">
+            <img src={logo} alt="Astera" />
+          </Link>
 
           <nav className="navigation" aria-label="Основна навігація">
-            <NavLink to="/" end>Головна</NavLink>
+            <NavLink to="/catalog">Каталог</NavLink>
+            <NavLink to="/favorites">Обране</NavLink>
+            <NavLink to="/#recommended">Рекомендації</NavLink>
+            <NavLink to="/#popular">Популярне</NavLink>
+            <NavLink to="/#new">Новинки</NavLink>
+            <NavLink to="/support">Підтримка</NavLink>
+            {session && canEditMovies(session) && (
+              <NavLink to="/admin">Адмінпанель</NavLink>
+            )}
+          </nav>
 
+          <form className="header-search" role="search" onSubmit={handleSearch}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              aria-label="Пошук фільмів"
+              placeholder="Пошук"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </form>
+
+          <div className="header-actions">
             {session ? (
               <>
-                {hasRole(session, ROLE_CONTENT_MANAGER) && (
-                  <NavLink to="/admin">Адмінпанель</NavLink>
-                )}
-
-                <span className="navigation-user">{session.userName}</span>
-
+                <span className="header-user">{session.userName}</span>
                 <button
                   type="button"
-                  className="navigation-logout"
+                  className="header-logout"
                   onClick={handleLogout}
                   disabled={isLoggingOut}
                 >
@@ -36,15 +74,19 @@ export default function MainLayout() {
               </>
             ) : (
               <>
-                <NavLink to="/login">Вхід</NavLink>
-                <NavLink to="/register">Реєстрація</NavLink>
+                <Link to="/login" className="header-link">Вхід</Link>
+                <Link to="/register" className="header-link header-link--accent">
+                  Реєстрація
+                </Link>
               </>
             )}
-          </nav>
+          </div>
         </div>
       </header>
 
-      <main className="container main-content">
+      <FavoritesSync />
+
+      <main className="main-content">
         <div role="status" aria-live="polite">
           {logoutNotice && <p className="session-notice">{logoutNotice}</p>}
         </div>
@@ -52,7 +94,16 @@ export default function MainLayout() {
       </main>
 
       <footer className="site-footer">
-        <div className="container">Cinema — дипломний проєкт</div>
+        <div className="container footer-top">
+          <img src={logo} alt="Astera" />
+          <nav className="footer-links" aria-label="Посилання внизу сторінки">
+            <Link to="/catalog">Каталог</Link><Link to="/favorites">Обране</Link><Link to="/support">Підтримка</Link>
+          </nav>
+        </div>
+        <div className="container footer-bottom">
+          <span>© 2026 Astera. All Rights Reserved.</span>
+
+        </div>
       </footer>
     </div>
   )
