@@ -88,8 +88,9 @@ export default function CreateMoviePage() {
           <input id="movie-genre" placeholder="Драма, пригоди" {...formik.getFieldProps('genre')} />
           <label htmlFor="movie-access">Доступ до перегляду</label>
           <select id="movie-access" disabled={!accessSupported} {...formik.getFieldProps('access')}>
-            <option value="0">Безкоштовний</option>
-            <option value="1">За підпискою</option>
+            <option value="1">Безкоштовний</option>
+            <option value="2">Підписка Standard</option>
+            <option value="3">Підписка Pro</option>
           </select>
           {accessSupported === false && (
             <p className="movie-form-error" role="status">

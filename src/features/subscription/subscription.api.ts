@@ -6,18 +6,23 @@ import { apiClient } from '../../api/apiClient'
  */
 export const SUBSCRIPTION_ROUTES = {
   current: '/api/Subscription/Get', // GET  → дані підписки користувача
-  checkout: '/api/Subscription/Checkout', // POST → { url } на Stripe Checkout
-  portal: '/api/Subscription/Portal', // POST → { url } у кабінет Stripe
-  videoLink: '/api/Video/GetLink', // GET ?id= → { url, expiresAt }
+  checkout: '/api/Payments/createSession', // POST ?level=2|3 → посилання на Stripe Checkout (опубліковано)
+  portal: '/api/Payments/createCustomerPortalSession', // POST → посилання на кабінет Stripe (опубліковано)
+  videoLink: '/api/Video/GetTempUrl', // GET ?id= → тимчасове посилання на відео (опубліковано)
 } as const
 
-/** Скільки показувати на сторінці підписки. Реальну ціну задає сервер/Stripe. */
-export const PLAN_PRICE_LABEL =
-  import.meta.env.VITE_SUBSCRIPTION_PRICE_LABEL?.trim() || '199 ₴'
+/** Ціни лише для відображення. Реальну суму бере Stripe на сервері. За замовчуванням — ціни від бекендера ($10 і $15). */
+export const PLAN_PRICE_LABELS: Record<number, string> = {
+  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '$10',
+  3: import.meta.env.VITE_PRICE_PRO?.trim() || '$15',
+}
 
-/** subscriptionLevel у фільмі: 0 — безкоштовний, більше за 0 — за підпискою. */
-export const LEVEL_FREE = 0
-export const LEVEL_PAID = 1
+/** Рівні з бекенду (enum SubscriptionLevel, оновлено 06.12): 1 — Free, 2 — Standard, 3 — Pro. */
+export const LEVEL_FREE = 1
+export const LEVEL_STANDARD = 2
+export const LEVEL_PRO = 3
+export const LEVEL_NAMES: Record<number, string> = { 1: 'Безкоштовний', 2: 'Standard', 3: 'Pro' }
+export const levelName = (level: number) => LEVEL_NAMES[level] ?? `Рівень ${level}`
 
 export type SubscriptionStatus =
   | 'none'
@@ -28,6 +33,8 @@ export type SubscriptionStatus =
 
 export interface Subscription {
   planName: string
+  /** Рівень тарифу (1 Standard, 2 Pro); null — сервер його не повідомив. */
+  level: number | null
   status: SubscriptionStatus
   paidUntil: string | null
   autoRenew: boolean
@@ -55,6 +62,7 @@ function toStatus(value: unknown): SubscriptionStatus {
 
 export const NO_SUBSCRIPTION: Subscription = {
   planName: '',
+  level: null,
   status: 'none',
   paidUntil: null,
   autoRenew: false,
@@ -71,7 +79,13 @@ export function parseSubscription(data: unknown): Subscription {
   const autoRaw = pick(raw, ['autoRenew', 'autoRenewal', 'isAutoRenew'])
   const cancelAtEnd = pick(raw, ['cancelAtPeriodEnd'])
   const autoRenew = typeof autoRaw === 'boolean' ? autoRaw : cancelAtEnd === true ? false : status === 'active'
-  const planName = String(pick(raw, ['planName', 'plan', 'tariff', 'tier', 'name']) ?? '')
+  const planRaw = pick(raw, ['planName', 'plan', 'tariff', 'tier', 'name'])
+  const levelRaw = pick(raw, ['level', 'subscriptionLevel', 'tierLevel', 'plan', 'tier'])
+  const levelByName = typeof levelRaw === 'string'
+    ? Object.entries(LEVEL_NAMES).find(([, name]) => name.toLowerCase() === levelRaw.toLowerCase())?.[0]
+    : undefined
+  const levelNumber = typeof levelRaw === 'number' ? levelRaw : levelByName !== undefined ? Number(levelByName) : null
+  const planName = typeof planRaw === 'string' ? planRaw : typeof planRaw === 'number' ? levelName(planRaw) : ''
 
   // Після вимкнення автопродовження доступ лишається до кінця оплаченого періоду.
   const stillPaid = paidUntil !== null && Date.parse(paidUntil) > Date.now()
@@ -81,7 +95,7 @@ export function parseSubscription(data: unknown): Subscription {
       ? serverFlag
       : status === 'active' || ((status === 'canceled' || status === 'past_due') && stillPaid)
 
-  return { planName, status: hasAccess && status === 'none' ? 'active' : status, paidUntil, autoRenew, hasAccess }
+  return { planName, level: levelNumber, status: hasAccess && status === 'none' ? 'active' : status, paidUntil, autoRenew, hasAccess }
 }
 
 export async function getSubscription(): Promise<Subscription> {
@@ -110,8 +124,8 @@ export function safeRedirectUrl(value: unknown): string {
   return target.toString()
 }
 
-async function redirectPost(route: string): Promise<string> {
-  const { data } = await apiClient.post<unknown>(route)
+async function redirectPost(route: string, params?: Record<string, number>): Promise<string> {
+  const { data } = await apiClient.post<unknown>(route, undefined, { params })
   const raw = typeof data === 'string' ? data : (data as Record<string, unknown> | null)?.url ?? (data as Record<string, unknown> | null)?.checkoutUrl ?? (data as Record<string, unknown> | null)?.sessionUrl
   return safeRedirectUrl(raw)
 }
@@ -146,16 +160,19 @@ export async function serverHasRoute(verb: 'get' | 'post' | 'put', route: string
   }
 }
 
-/** Чи приймає сервер поле subscriptionLevel під час створення/редагування фільму. */
-export async function serverAcceptsFilmAccess(): Promise<boolean> {
+/** Як сервер називає поле рівня доступу у FilmDto (null — поки не приймає взагалі). */
+export async function serverFilmAccessField(): Promise<'requiredSubscription' | 'subscriptionLevel' | null> {
   try {
     const doc = await loadSwagger()
     const path = Object.keys(doc.paths ?? {}).find((p) => p.toLowerCase() === '/api/film/create')
     const schema = path ? doc.paths?.[path]?.post?.requestBody?.content?.['application/json']?.schema : undefined
     const resolved = schema?.$ref ? doc.components?.schemas?.[schema.$ref.split('/').pop() ?? ''] : schema
-    return Object.keys(resolved?.properties ?? {}).some((name) => name.toLowerCase() === 'subscriptionlevel')
+    const names = Object.keys(resolved?.properties ?? {}).map((name) => name.toLowerCase())
+    if (names.includes('requiredsubscription')) return 'requiredSubscription'
+    if (names.includes('subscriptionlevel')) return 'subscriptionLevel'
+    return null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -163,9 +180,10 @@ async function requireRoute(verb: 'get' | 'post', route: string, feature: string
   if (!(await serverHasRoute(verb, route))) throw new Error(feature + ' поки недоступне: сервер ще не підключив цю функцію.')
 }
 
-export async function startCheckout() {
+/** level: 2 — Standard, 3 — Pro (query-параметр createSession). */
+export async function startCheckout(level: number) {
   await requireRoute('post', SUBSCRIPTION_ROUTES.checkout, 'Оформлення підписки')
-  return redirectPost(SUBSCRIPTION_ROUTES.checkout)
+  return redirectPost(SUBSCRIPTION_ROUTES.checkout, { level })
 }
 export async function openBillingPortal() {
   await requireRoute('post', SUBSCRIPTION_ROUTES.portal, 'Керування підпискою')

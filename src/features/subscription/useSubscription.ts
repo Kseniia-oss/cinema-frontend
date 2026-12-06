@@ -27,7 +27,12 @@ export function useSubscription() {
     loading: Boolean(key && !current),
     subscription: session ? current?.subscription ?? NO_SUBSCRIPTION : NO_SUBSCRIPTION,
     error: current?.error,
-    hasAccessToPaid: Boolean(session && current?.subscription?.hasAccess),
+    /** Чи можна дивитися фільм такого рівня. Невідомий рівень не блокуємо — рішення за сервером. */
+    canWatch: (filmLevel: number) => {
+      const sub = current?.subscription
+      if (!session || !sub?.hasAccess) return false
+      return sub.level === null || sub.level >= filmLevel
+    },
     reload,
   }
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { useAppSelector } from '../app/hooks'
 import { apiError } from '../api/apiError'
-import { openBillingPortal, type SubscriptionStatus } from '../features/subscription/subscription.api'
+import { levelName, openBillingPortal, type SubscriptionStatus } from '../features/subscription/subscription.api'
 import { formatDate, useSubscription } from '../features/subscription/useSubscription'
 import './SubscriptionPage.css'
 
@@ -68,7 +68,7 @@ export default function ProfilePage() {
         {!loading && !error && (
           <>
             <dl className="subscription-details">
-              <div><dt>Тариф</dt><dd>{subscription.planName || (hasPlan ? 'Astera Premium' : '—')}</dd></div>
+              <div><dt>Тариф</dt><dd>{subscription.planName || (subscription.level ? levelName(subscription.level) : hasPlan ? 'Підписка' : '—')}</dd></div>
               <div>
                 <dt>Стан</dt>
                 <dd><span className={`subscription-badge subscription-badge--${subscription.status}`}>{label}</span></dd>

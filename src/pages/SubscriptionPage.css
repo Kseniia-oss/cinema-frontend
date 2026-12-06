@@ -48,3 +48,8 @@
 }
 .profile-name { margin: 0; font: 600 18px var(--font-display); overflow-wrap: anywhere; }
 .profile-email { margin: 4px 0 0; opacity: 0.6; font-size: 14px; overflow-wrap: anywhere; }
+
+.subscription-plans { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; width: 100%; }
+.subscription-plans .subscription-card { width: min(380px, 100%); }
+.subscription-card--picked { border-color: #b98cff; box-shadow: 0 0 0 1px #b98cff; }
+.subscription-price span:only-child { font-size: 15px; }

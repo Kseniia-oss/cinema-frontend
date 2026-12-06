@@ -37,7 +37,7 @@ export default function LegacyMovieVideoPlayer({ movieId, autoOpen = false }: { 
     if (saved && Number.isFinite(v.duration) && saved < v.duration) v.currentTime = saved
   }
   const positionEvents = { onLoadedMetadata: resume, onTimeUpdate: mark, onPause: mark, onSeeked: mark, onEnded: mark }
-  const directSrc = apiClient.getUri({ url: '/api/Video/Get', params: { id: movieId } })
+  const directSrc = apiClient.getUri({ url: '/api/Video/GetFile', params: { id: movieId } })
 
   useEffect(() => {
     return () => {
@@ -59,7 +59,7 @@ export default function LegacyMovieVideoPlayer({ movieId, autoOpen = false }: { 
     setMessage('')
 
     try {
-      const { data } = await apiClient.get<Blob>('/api/Video/Get', {
+      const { data } = await apiClient.get<Blob>('/api/Video/GetFile', {
         params: { id: movieId },
         responseType: 'blob',
         headers: { Accept: 'video/*, application/octet-stream' },

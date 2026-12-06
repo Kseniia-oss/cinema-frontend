@@ -42,17 +42,17 @@ export function weekPreview(filmIds: string[], paidIds: string[] = []) {
           paidUntil: sub.paidUntil, autoRenew: sub.autoRenew,
         })
       }
-      if (path === '/api/Subscription/Checkout' && req.method === 'POST') {
+      if (path === '/api/Payments/createSession' && req.method === 'POST') {
         if (subscribed()) return json(409, 'Підписка вже активна.')
         sub.started = true; sub.polls = 0
         sub.paidUntil = new Date(Date.now() + 30 * 86400000).toISOString()
         return json(200, { url: '/subscription/success?session_id=cs_test_demo' })
       }
-      if (path === '/api/Subscription/Portal' && req.method === 'POST') {
+      if (path === '/api/Payments/createCustomerPortalSession' && req.method === 'POST') {
         sub.autoRenew = !sub.autoRenew // у демо кнопка перемикає автопродовження
         return json(200, { url: '/profile' })
       }
-      if (path === '/api/Video/GetLink' && req.method === 'GET') {
+      if (path === '/api/Video/GetTempUrl' && req.method === 'GET') {
         const film = new URL(req.url ?? '/', 'http://localhost').searchParams.get('id') ?? ''
         if (paidIds.includes(film) && !subscribed()) return json(403, 'Потрібна підписка.')
         return json(404, 'Відео для цього фільму ще не додано.')
