@@ -34,3 +34,9 @@
 .cast-editor summary { cursor:pointer; margin-bottom:.75rem }
 .cast-actions { display:flex; flex-wrap:wrap; gap:.5rem }
 .cast-editor button:not(.btn) { border:0; color:inherit; background:#ffffff15; border-radius:8px; padding:8px 12px; cursor:pointer }
+
+.movie-form-field select {
+  height: 44px; padding: 0 14px; border-radius: 12px; color: inherit;
+  border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06);
+}
+.movie-form-field select option { color: #282828; }

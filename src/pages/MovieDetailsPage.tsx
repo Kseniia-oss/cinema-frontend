@@ -5,12 +5,14 @@ import MovieParticipants from '../features/movies/MovieParticipants'
 import MovieTrailers from '../features/movies/MovieTrailers'
 import MovieVideoPlayer from '../features/movies/MovieVideoPlayer'
 import { useMovie } from '../features/movies/useMovie'
+import { useSubscription } from '../features/subscription/useSubscription'
 import './MovieDetailsPage.css'
 
 export default function MovieDetailsPage() {
   const [query] = useSearchParams()
   const { id } = useParams()
   const { movie, loading, error, retry } = useMovie(id)
+  const access = useSubscription()
 
   return (
     <section className="details-page">
@@ -34,7 +36,7 @@ export default function MovieDetailsPage() {
             </div>
 
             <div className="details-info">
-              <h1>{movie.title.trim() || 'Без назви'}</h1>
+              <h1>{movie.title.trim() || 'Без назви'}{movie.isPaid && <span className="details-paid">Premium</span>}</h1>
 
               <ul className="details-meta">
                 <li>{movie.year > 0 ? movie.year : 'Рік не вказано'}</li>
@@ -58,7 +60,24 @@ export default function MovieDetailsPage() {
             <MovieParticipants movieId={movie.id} />
           </div>
           <div className="details-media glass">
-            <MovieVideoPlayer autoOpen={query.get('play') === '1'} key={movie.id} movieId={movie.id} />
+            {movie.isPaid && !access.hasAccessToPaid ? (
+              <section aria-label="Перегляд фільму">
+                <h2>Перегляд фільму</h2>
+                {access.loading ? <p role="status">Перевіряємо доступ…</p> : (
+                  <>
+                    <p>Цей фільм доступний за підпискою.</p>
+                    <Link
+                      to={access.loggedIn ? `/subscription?film=${encodeURIComponent(movie.id)}` : '/login'}
+                      className="btn"
+                    >
+                      {access.loggedIn ? 'Оформити підписку' : 'Увійти, щоб оформити підписку'}
+                    </Link>
+                  </>
+                )}
+              </section>
+            ) : (
+              <MovieVideoPlayer paid={movie.isPaid} autoOpen={query.get('play') === '1'} key={movie.id} movieId={movie.id} />
+            )}
           </div>
           <div className="details-media glass">
             <MovieTrailers movieId={movie.id} />

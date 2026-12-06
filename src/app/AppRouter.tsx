@@ -12,6 +12,9 @@ import CatalogPage from '../pages/CatalogPage'
 import AdminPage from '../pages/AdminPage'
 import FavoritesPage from '../pages/FavoritesPage'
 import SupportPage from '../pages/SupportPage'
+import SubscriptionPage from '../pages/SubscriptionPage'
+import SubscriptionReturnPage from '../pages/SubscriptionReturnPage'
+import ProfilePage from '../pages/ProfilePage'
 import RequireRole from '../features/auth/RequireRole'
 import { ROLE_ADMIN, ROLE_CONTENT_MANAGER } from '../features/auth/roles'
 import { useSessionExpiry } from '../features/auth/useSessionExpiry'
@@ -36,6 +39,10 @@ export default function AppRouter() {
         <Route path="movies/:id" element={<MovieDetailsPage />} />
         <Route path="favorites" element={<FavoritesPage />} />
         <Route path="support" element={<SupportPage />} />
+        <Route path="subscription" element={<SubscriptionPage />} />
+        <Route path="subscription/success" element={<SubscriptionReturnPage />} />
+        <Route path="subscription/cancel" element={<SubscriptionReturnPage />} />
+        <Route path="profile" element={<ProfilePage />} />
 
         <Route
           element={

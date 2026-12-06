@@ -74,6 +74,7 @@
 }
 
 .header-user {
+  text-decoration: none;
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -176,4 +177,10 @@
   .site-header .header-actions { grid-column: 2; grid-row: 1; flex-wrap: wrap; justify-content: flex-end; }
   .site-header .header-search { grid-column: 1 / -1; grid-row: 2; }
   .site-header .navigation { grid-row: 3; }
+}
+
+/* 8 пунктів меню (з «Підпискою») мають вміщатися в один рядок на ноутбуці */
+@media (min-width: 1101px) {
+  .site-header .navigation { gap: 0 12px; flex-wrap: nowrap; }
+  .site-header .navigation a { font-size: 12.5px; }
 }

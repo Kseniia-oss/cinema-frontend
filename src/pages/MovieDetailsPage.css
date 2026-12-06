@@ -36,3 +36,10 @@
 .cast-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,0.05); min-width: 0; overflow-wrap: anywhere; }
 .cast-name { font-weight: 600; }
 .cast-role { font-size: 13px; opacity: 0.7; }
+
+.details-paid {
+  display: inline-block; margin-left: 14px; padding: 3px 10px; vertical-align: middle; border-radius: 8px;
+  background: var(--gradient-button-mobile); border: 1px solid rgba(255,255,255,0.25);
+  font: 600 12px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase;
+}
+.details-media select { min-height: 40px; }

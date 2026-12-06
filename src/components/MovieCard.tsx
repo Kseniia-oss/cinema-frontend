@@ -24,6 +24,8 @@ export default function MovieCard({ movie }: { movie: ApiMovie }) {
           </span>
         )}
 
+        {movie.isPaid && <span className="movie-card-paid" aria-label="Фільм за підпискою">Premium</span>}
+
         <span className="movie-card-info">
           <span className="movie-card-title" title={title}>{title}</span>
           <span className="movie-card-year">

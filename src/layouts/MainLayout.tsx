@@ -39,6 +39,7 @@ export default function MainLayout() {
             <NavLink to="/#recommended">Рекомендації</NavLink>
             <NavLink to="/#popular">Популярне</NavLink>
             <NavLink to="/#new">Новинки</NavLink>
+            <NavLink to="/subscription">Підписка</NavLink>
             <NavLink to="/support">Підтримка</NavLink>
             {session && canEditMovies(session) && (
               <NavLink to="/admin">Адмінпанель</NavLink>
@@ -62,7 +63,7 @@ export default function MainLayout() {
           <div className="header-actions">
             {session ? (
               <>
-                <span className="header-user">{session.userName}</span>
+                <Link to="/profile" className="header-user" aria-label="Мій профіль">{session.userName}</Link>
                 <button
                   type="button"
                   className="header-logout"

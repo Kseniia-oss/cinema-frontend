@@ -8,12 +8,21 @@ import {
   type MovieFormValues,
 } from './movieForm.validation'
 import { useMovie } from './useMovie'
+import { useEffect } from 'react'
+import { LEVEL_FREE, LEVEL_PAID, serverAcceptsFilmAccess } from '../subscription/subscription.api'
 
 export function useCreateMovieForm() {
   const { id } = useParams()
   const navigate = useNavigate()
   const detail = useMovie(id)
   const [submitError, setSubmitError] = useState('')
+  const [accessSupported, setAccessSupported] = useState<boolean | undefined>()
+
+  useEffect(() => {
+    let active = true
+    serverAcceptsFilmAccess().then((ok) => { if (active) setAccessSupported(ok) })
+    return () => { active = false }
+  }, [])
 
   const formik = useFormik<MovieFormValues>({
     initialValues: {
@@ -21,6 +30,7 @@ export function useCreateMovieForm() {
       genre: detail.movie?.genres.join(', ') ?? '',
       description: detail.movie?.description ?? '',
       year: detail.movie?.year || '',
+      access: detail.movie?.isPaid ? String(detail.movie.subscriptionLevel) : String(LEVEL_FREE),
     },
 
     enableReinitialize: true,
@@ -35,6 +45,7 @@ export function useCreateMovieForm() {
         title: values.title.trim(),
         description: [values.genre.trim() ? 'Жанр: ' + values.genre.trim().replace(/[.]+$/, '') + '.' : '', values.description.trim()].filter(Boolean).join(' '),
         year: Number(values.year),
+        ...(accessSupported ? { subscriptionLevel: Number(values.access) > 0 ? Math.max(LEVEL_PAID, Number(values.access)) : LEVEL_FREE } : {}),
       }
 
       try {
@@ -54,6 +65,7 @@ export function useCreateMovieForm() {
   return {
     formik,
     isEditing: id !== undefined,
+    accessSupported,
     detail,
     submitError,
   }

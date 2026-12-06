@@ -4,12 +4,15 @@ export interface FilmInput {
   title: string
   description: string
   year: number
+  subscriptionLevel?: number
 }
 
 export interface ApiMovie extends FilmInput {
   id: string
   genres: string[]
   rating: number | null
+  subscriptionLevel: number
+  isPaid: boolean
 
   createdAt: string | null
 }
@@ -47,8 +50,10 @@ export function parseFilm(data: unknown): ApiMovie {
   const prefix = /^Жанр(?:и)?:\s*([^.!?\n]{1,180})[.\n]\s*/i.exec(raw)
   const native = Array.isArray(film.genres) ? film.genres.map(x => typeof x === 'string' ? x : x && typeof x.name === 'string' ? x.name : '').filter(Boolean) : []
   const genres: string[] = native.length ? native : (typeof film.genre === 'string' ? film.genre : prefix?.[1] ?? '').split(/[,;]/).map(x => x.trim()).filter(Boolean)
+  const level = Number(film.subscriptionLevel ?? 0)
+  const subscriptionLevel = Number.isFinite(level) && level > 0 ? level : 0
   return {
-    genres, createdAt,
+    genres, createdAt, subscriptionLevel, isPaid: subscriptionLevel > 0,
     id: String(film.id),
     title: film.title ?? '',
     description: prefix ? raw.slice(prefix[0].length) : raw,

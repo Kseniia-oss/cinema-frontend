@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-export function weekPreview(filmIds: string[]) {
+export function weekPreview(filmIds: string[], paidIds: string[] = []) {
   const favorites = new Set<string>()
+  // Тестова підписка: після Checkout стає активною лише з 3-го запиту (імітація webhook)
+  const sub = { started: false, polls: 0, autoRenew: true, paidUntil: '' }
+  const subscribed = () => sub.started && sub.polls >= 3
   const sessions = new Map<string, number>()
   return {
 
@@ -30,6 +33,29 @@ export function weekPreview(filmIds: string[]) {
       if (path === '/api/Auth/logout' && req.method === 'POST') {
         sessions.delete(token)
         return json(200, true)
+      }
+      if (path === '/api/Subscription/Get' && req.method === 'GET') {
+        if (!sub.started) return json(404, 'Підписки немає.')
+        if (sub.started && sub.polls < 3) sub.polls += 1
+        return json(200, {
+          planName: 'Astera Premium', status: subscribed() ? 'active' : 'pending',
+          paidUntil: sub.paidUntil, autoRenew: sub.autoRenew,
+        })
+      }
+      if (path === '/api/Subscription/Checkout' && req.method === 'POST') {
+        if (subscribed()) return json(409, 'Підписка вже активна.')
+        sub.started = true; sub.polls = 0
+        sub.paidUntil = new Date(Date.now() + 30 * 86400000).toISOString()
+        return json(200, { url: '/subscription/success?session_id=cs_test_demo' })
+      }
+      if (path === '/api/Subscription/Portal' && req.method === 'POST') {
+        sub.autoRenew = !sub.autoRenew // у демо кнопка перемикає автопродовження
+        return json(200, { url: '/profile' })
+      }
+      if (path === '/api/Video/GetLink' && req.method === 'GET') {
+        const film = new URL(req.url ?? '/', 'http://localhost').searchParams.get('id') ?? ''
+        if (paidIds.includes(film) && !subscribed()) return json(403, 'Потрібна підписка.')
+        return json(404, 'Відео для цього фільму ще не додано.')
       }
       if (path === '/api/Favorites/Get' && req.method === 'POST') return json(200, [...favorites])
       const id = new URL(req.url ?? '/', 'http://localhost').searchParams.get('filmId') ?? ''

@@ -10,8 +10,9 @@ function catalogPreview(withAccount: boolean): Plugin {
   const films = (JSON.parse(readFileSync(source, 'utf8')) as { title: string; year: number; genre: string; description: string }[]).map((f, i) => ({
     id: 'demo-' + String(i + 1).padStart(2, '0'), title: f.title, year: f.year,
     genre: f.genre, description: f.description, rating: null,
+    subscriptionLevel: i % 3 === 2 ? 1 : 0, // кожен третій фільм — за підпискою
   }))
-  const demo = withAccount ? weekPreview(films.map(f => f.id)) : null
+  const demo = withAccount ? weekPreview(films.map(f => f.id), films.filter(f => f.subscriptionLevel > 0).map(f => f.id)) : null
   return {
     name: 'astera-catalog-preview',
     configureServer(server) {
@@ -22,7 +23,7 @@ function catalogPreview(withAccount: boolean): Plugin {
           res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
           res.end(JSON.stringify(value))
         }
-        if (demo && (url.pathname.startsWith('/api/Favorites/') || /^\/api\/Auth\/(login|logout)$/.test(url.pathname))) {
+        if (demo && (url.pathname.startsWith('/api/Favorites/') || url.pathname.startsWith('/api/Subscription/') || url.pathname === '/api/Video/GetLink' || /^\/api\/Auth\/(login|logout)$/.test(url.pathname))) {
           void demo.handle(req, res, url.pathname).catch(next)
           return
         }
@@ -46,7 +47,11 @@ function catalogPreview(withAccount: boolean): Plugin {
           return res.end(bytes)
         }
         if (['/api/Participant/GetAll', '/api/FilmParticipationController/GetAll', '/api/Trailer/GetAllTrailersData'].includes(url.pathname)) return json(200, [])
-        if (url.pathname === '/swagger/v1/swagger.json') return json(200, { paths: {} })
+        if (url.pathname === '/swagger/v1/swagger.json') return json(200, { paths: {
+          '/api/Video/GetLink': { get: {} }, '/api/Subscription/Get': { get: {} },
+          '/api/Subscription/Checkout': { post: {} }, '/api/Subscription/Portal': { post: {} },
+          '/api/Film/Create': { post: { requestBody: { content: { 'application/json': { schema: { properties: { subscriptionLevel: {} } } } } } } },
+        } })
         return json(404, 'У локальній добірці цього матеріалу немає.')
       })
     },

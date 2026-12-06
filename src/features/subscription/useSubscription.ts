@@ -1,0 +1,37 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useAppSelector } from '../../app/hooks'
+import { apiError } from '../../api/apiError'
+import { getSubscription, NO_SUBSCRIPTION, type Subscription } from './subscription.api'
+
+export function useSubscription() {
+  const session = useAppSelector((state) => state.auth.session)
+  const email = session?.email
+  const [state, setState] = useState<{ key: string; subscription?: Subscription; error?: string }>()
+  const [attempt, setAttempt] = useState(0)
+  const key = email ? `${email}:${attempt}` : ''
+
+  useEffect(() => {
+    if (!key) return
+    let active = true
+    getSubscription()
+      .then((subscription) => active && setState({ key, subscription }))
+      .catch((cause: unknown) => active && setState({ key, error: apiError(cause) }))
+    return () => { active = false }
+  }, [key])
+
+  const current = state?.key === key ? state : undefined
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
+
+  return {
+    loggedIn: Boolean(session),
+    loading: Boolean(key && !current),
+    subscription: session ? current?.subscription ?? NO_SUBSCRIPTION : NO_SUBSCRIPTION,
+    error: current?.error,
+    hasAccessToPaid: Boolean(session && current?.subscription?.hasAccess),
+    reload,
+  }
+}
+
+export function formatDate(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
+}
