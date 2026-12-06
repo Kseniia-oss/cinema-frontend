@@ -8,10 +8,13 @@ export interface FilmInput {
 
 export interface ApiMovie extends FilmInput {
   id: string
+  genres: string[]
   rating: number | null
+
+  createdAt: string | null
 }
 
-function parseFilm(data: unknown): ApiMovie {
+export function parseFilm(data: unknown): ApiMovie {
   if (!data || typeof data !== 'object') {
     throw new Error('Некоректна відповідь каталогу.')
   }
@@ -36,10 +39,19 @@ function parseFilm(data: unknown): ApiMovie {
     throw new Error('Сервер повернув невідомий формат фільму.')
   }
 
+  const added = film.createdAt ?? film.dateAdded ?? film.addedAt ?? film.createdDate
+  const createdAt =
+    typeof added === 'string' && Number.isFinite(Date.parse(added)) ? added : null
+
+  const raw = typeof film.description === 'string' ? film.description : ''
+  const prefix = /^Жанр(?:и)?:\s*([^.!?\n]{1,180})[.\n]\s*/i.exec(raw)
+  const native = Array.isArray(film.genres) ? film.genres.map(x => typeof x === 'string' ? x : x && typeof x.name === 'string' ? x.name : '').filter(Boolean) : []
+  const genres: string[] = native.length ? native : (typeof film.genre === 'string' ? film.genre : prefix?.[1] ?? '').split(/[,;]/).map(x => x.trim()).filter(Boolean)
   return {
+    genres, createdAt,
     id: String(film.id),
     title: film.title ?? '',
-    description: film.description ?? '',
+    description: prefix ? raw.slice(prefix[0].length) : raw,
     year: film.year,
     rating: film.rating ?? null,
   }

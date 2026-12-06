@@ -6,12 +6,10 @@ import './AuthLayout.css'
 interface AuthLayoutProps {
   children: ReactNode
   footer?: ReactNode
-  // На сторінці входу рядок під кнопками стоїть ближче (15 px замість 30 px)
+
   compactFooter?: boolean
 }
 
-// Спільний каркас для входу, реєстрації та відновлення пароля:
-// анімований фон, логотип ліворуч (на комп’ютері) і скляна картка праворуч.
 export default function AuthLayout({
   children,
   footer,

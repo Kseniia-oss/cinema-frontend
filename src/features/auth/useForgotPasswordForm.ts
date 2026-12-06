@@ -13,7 +13,6 @@ export function useForgotPasswordForm() {
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [resending, setResending] = useState(false)
 
-  // Зворотний відлік до можливості надіслати лист повторно
   useEffect(() => {
     if (secondsLeft <= 0) return
 

@@ -3,6 +3,7 @@ import type { FormikErrors } from 'formik'
 export interface MovieFormValues {
   title: string
   year: number | string
+  genre: string
   description: string
 }
 

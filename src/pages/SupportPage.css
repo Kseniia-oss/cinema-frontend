@@ -1,0 +1,27 @@
+.support-page { display: flex; flex-direction: column; gap: 24px; max-width: 800px; margin-inline: auto; width: 100%; }
+.support-page h1 { font-size: clamp(28px, 4vw, 40px); }
+.support-form, .support-list { padding: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.support-form h2, .support-list h2 { font-size: 20px; }
+.support-field { display: flex; flex-direction: column; gap: 8px; }
+.support-field label { font-size: 14px; font-weight: 600; }
+.support-field input, .support-field textarea {
+  padding: 12px 14px; border-radius: 12px; color: inherit; resize: vertical;
+  border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06);
+}
+.support-field [aria-invalid='true'] { border-color: var(--color-error); }
+.support-form .btn { align-self: flex-start; }
+.support-error { margin: 0; color: var(--color-error); font-size: 14px; }
+.support-success { margin: 0; color: #8be0a4; font-size: 14px; }
+.support-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.support-list ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.support-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.05); }
+.support-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.support-date { margin-left: 10px; font-size: 12px; opacity: 0.6; }
+.support-reply { margin: 6px 0 0; font-size: 14px; opacity: 0.85; }
+.support-status { flex: none; padding: 3px 12px; border-radius: 999px; font-size: 12px; background: rgba(255,255,255,0.1); }
+.support-status--answered { background: rgba(139,224,164,0.2); }
+.support-status--closed { opacity: 0.6; }
+
+.support-history{margin-top:10px}
+.support-history .btn{min-height:34px;padding:6px 12px;font-size:12px}
+.support-history ol{padding:0;list-style:none}.support-history ol li{display:grid;gap:4px;margin:8px 0}.support-history time{font-size:12px;opacity:.75}.support-history p{overflow-wrap:anywhere}

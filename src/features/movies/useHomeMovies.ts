@@ -51,6 +51,7 @@ export function useHomeMovies() {
   }
 
   return {
+    movies,
     searchQuery,
     setSearchQuery,
     filteredMovies,

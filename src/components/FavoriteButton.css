@@ -1,0 +1,17 @@
+.favorite-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18); color: var(--color-cream);
+  background: rgba(31, 19, 57, 0.75); cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.favorite-button:hover { background: rgba(93, 1, 92, 0.85); }
+.favorite-button.is-active { color: #ff7aa8; border-color: rgba(255, 122, 168, 0.6); }
+
+.favorite-button--card {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  width: 36px; height: 36px; padding: 0; border-radius: 50%;
+}
+.favorite-button--full {
+  min-height: 44px; padding: 10px 20px; border-radius: var(--radius);
+  font-size: 14px; font-weight: 500;
+}
