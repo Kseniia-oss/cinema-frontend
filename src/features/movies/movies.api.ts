@@ -4,12 +4,17 @@ export interface FilmInput {
   title: string
   description: string
   year: number
+  /** Назва поля залежить від версії бекенду: requiredSubscription (актуальна) або subscriptionLevel. */
+  requiredSubscription?: number
+  subscriptionLevel?: number
 }
 
 export interface ApiMovie extends FilmInput {
   id: string
   genres: string[]
   rating: number | null
+  subscriptionLevel: number
+  isPaid: boolean
 
   createdAt: string | null
 }
@@ -47,8 +52,11 @@ export function parseFilm(data: unknown): ApiMovie {
   const prefix = /^Жанр(?:и)?:\s*([^.!?\n]{1,180})[.\n]\s*/i.exec(raw)
   const native = Array.isArray(film.genres) ? film.genres.map(x => typeof x === 'string' ? x : x && typeof x.name === 'string' ? x.name : '').filter(Boolean) : []
   const genres: string[] = native.length ? native : (typeof film.genre === 'string' ? film.genre : prefix?.[1] ?? '').split(/[,;]/).map(x => x.trim()).filter(Boolean)
+  const level = Number(film.requiredSubscription ?? film.subscriptionLevel ?? 0)
+  // 1 = Free; відсутнє або 0 теж вважаємо безкоштовним
+  const subscriptionLevel = Number.isFinite(level) && level > 1 ? level : 1
   return {
-    genres, createdAt,
+    genres, createdAt, subscriptionLevel, isPaid: subscriptionLevel > 1,
     id: String(film.id),
     title: film.title ?? '',
     description: prefix ? raw.slice(prefix[0].length) : raw,

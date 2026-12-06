@@ -5,6 +5,7 @@ export interface MovieFormValues {
   year: number | string
   genre: string
   description: string
+  access: string
 }
 
 export function validateMovieForm(

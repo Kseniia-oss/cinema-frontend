@@ -14,7 +14,7 @@ const fields = [
 
 export default function CreateMoviePage() {
   const { id: movieId } = useParams<{ id: string }>()
-  const { formik, isEditing, detail, submitError } = useCreateMovieForm()
+  const { formik, isEditing, detail, submitError, accessSupported } = useCreateMovieForm()
 
   if (detail.loading) {
     return <p role="status">Завантажуємо фільм…</p>
@@ -86,6 +86,17 @@ export default function CreateMoviePage() {
         <div className="movie-form-field">
           <label htmlFor="movie-genre">Жанри</label>
           <input id="movie-genre" placeholder="Драма, пригоди" {...formik.getFieldProps('genre')} />
+          <label htmlFor="movie-access">Доступ до перегляду</label>
+          <select id="movie-access" disabled={!accessSupported} {...formik.getFieldProps('access')}>
+            <option value="1">Безкоштовний</option>
+            <option value="2">Підписка Standard</option>
+            <option value="3">Підписка Pro</option>
+          </select>
+          {accessSupported === false && (
+            <p className="movie-form-error" role="status">
+              Сервер поки не приймає це поле (його немає в FilmDto), тому зберегти тип доступу не вийде.
+            </p>
+          )}
           <label htmlFor="movie-description">Опис</label>
           <textarea
             id="movie-description"
