@@ -1,5 +1,6 @@
 import { apiClient } from '../../api/apiClient'
 import type { AuthRequest, AuthResponse } from './auth.types'
+import { readSession, replaceSession } from './auth.session'
 import { normalizeSession } from './normalizeSession'
 
 export async function registerUser(values: AuthRequest): Promise<void> {
@@ -24,6 +25,15 @@ export async function loginWithGoogle(
   })
 
   return normalizeSession(data)
+}
+
+export async function refreshPlanSession() {
+  const session = readSession()
+  if (!session) throw new Error('Потрібно увійти в акаунт.')
+  const { data } = await apiClient.post('/api/Auth/refresh', { refreshToken: session.refreshToken })
+  const updated = normalizeSession(data)
+  replaceSession(session, updated)
+  return updated
 }
 
 export async function logoutUser(session: AuthResponse): Promise<void> {

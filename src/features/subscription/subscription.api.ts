@@ -13,7 +13,7 @@ export type SubscriptionStatus = 'none' | 'active' | 'pending' | 'past_due' | 'c
 export type HistoryItem = { date: string; action: string; result: string }
 export interface Subscription {
   level: number | null; planName: string; status: SubscriptionStatus
-  paidUntil: string | null; autoRenew: boolean; hasAccess: boolean; history: HistoryItem[]
+  paidUntil: string | null; autoRenew: boolean | null; hasAccess: boolean; history: HistoryItem[]
 }
 export const NO_SUBSCRIPTION: Subscription = {
   level: 1, planName: 'Free', status: 'none', paidUntil: null, autoRenew: false, hasAccess: false, history: [],
@@ -25,7 +25,7 @@ const routes = {
   portal: import.meta.env.VITE_PORTAL_PATH || '/api/Payments/createCustomerPortalSession',
   quote: import.meta.env.VITE_QUOTE_PATH || '/api/Payments/upgradePreview',
   upgrade: import.meta.env.VITE_UPGRADE_PATH || '/api/Payments/upgrade',
-  status: import.meta.env.VITE_PAYMENT_STATUS_PATH || '/api/Payments/status',
+  status: import.meta.env.VITE_PAYMENT_STATUS_PATH?.trim(),
 }
 function record(value: unknown): Record<string,unknown> {
   return value && typeof value === 'object' ? value as Record<string,unknown> : {}
@@ -36,21 +36,25 @@ export function parseSubscription(value: unknown): Subscription {
   const raw = data.subscription !== undefined ? record(data.subscription) : data
   if (data.subscription === null && !data.subscriptionLevel) return NO_SUBSCRIPTION
   const plan = raw.level ?? raw.subscriptionLevel ?? raw.plan ?? raw.planName ?? raw.tier
-  const level = Number(plan) || Number(Object.keys(LEVEL_NAMES).find(k => LEVEL_NAMES[+k].toLowerCase() === String(plan).toLowerCase()))
+  const level = Number(plan) || Number(Object.keys(LEVEL_NAMES).find(k => LEVEL_NAMES[+k].toLowerCase() === String(plan).toLowerCase().replace(/^standart$/, 'standard')))
   const state = String(raw.status ?? raw.subscriptionStatus ?? raw.state ?? '').toLowerCase()
   if (level === 1 || state === 'none') return { ...NO_SUBSCRIPTION, history: history(raw.history) }
   if (![2,3].includes(level)) throw new Error('Сервер не вказав поточний тариф.')
-  const end = raw.paidUntil ?? raw.currentPeriodEnd ?? raw.subscriptionEndDate ?? raw.endDate ?? raw.expiresAt
+  const end = raw.paidUntil ?? raw.currentPeriodEnd ?? raw.subscriptionEndDate ?? raw.endDate ?? raw.expiresAt ?? raw.expiryDate
   const paidUntil = typeof end === 'string' && Number.isFinite(Date.parse(end)) ? end : null
-  const expired = !!paidUntil && Date.parse(paidUntil) <= Date.now()
+  const dateOnly = paidUntil && /^\d{4}-\d{2}-\d{2}$/.test(paidUntil)
+  const expired = !!paidUntil && Date.parse(paidUntil) + (dateOnly ? 86400000 : 0) <= Date.now()
+  const validPeriod = !state && !!paidUntil && raw.expiryDate === paidUntil && !expired && raw.hasAccess !== false && raw.isActive !== false
   const status = expired || ['canceled','cancelled','expired','inactive'].includes(state) ? 'canceled'
     : ['pending','incomplete','processing'].includes(state) ? 'pending'
     : ['past_due','failed','unpaid'].includes(state) ? 'past_due'
-    : ['active','paid','trialing'].includes(state) || raw.hasAccess === true || raw.isActive === true ? 'active' : null
+    : validPeriod || ['active','paid','trialing'].includes(state) || raw.hasAccess === true || raw.isActive === true ? 'active' : null
   if (!status) throw new Error('Сервер не підтвердив стан підписки.')
   const flag = raw.hasAccess ?? raw.isActive
   const hasAccess = !expired && (typeof flag === 'boolean' ? flag : status === 'active' || (status === 'canceled' && !!paidUntil && state !== 'expired'))
-  const autoRenew = hasAccess && (raw.autoRenew ?? raw.autoRenewal ?? raw.isAutoRenew ?? (raw.cancelAtPeriodEnd === false)) === true
+  const renewal = raw.autoRenew ?? raw.autoRenewal ?? raw.isAutoRenew
+  const autoRenew = typeof renewal === 'boolean' ? renewal
+    : typeof raw.cancelAtPeriodEnd === 'boolean' ? !raw.cancelAtPeriodEnd : null
   return { planName: levelName(level), level, status, paidUntil, autoRenew, hasAccess, history: history(raw.history) }
 }
 function history(items: unknown): HistoryItem[] {
@@ -108,12 +112,11 @@ export async function openBillingPortal() {
 }
 export async function checkPayment(sessionId: string, order: Order) {
   if (order.id && order.id !== sessionId) throw new Error('Номер платежу не збігається.')
-  try {
+  if (!routes.status && !order.id) throw new Error('Не вдалося зіставити оплату із замовленням.')
+  if (routes.status) {
     const { data } = await apiClient.get(routes.status, { params: { sessionId } })
     if (['failed','cancelled','canceled','expired'].includes(data?.status)) return 'failed'
     if (!['paid','confirmed','succeeded'].includes(data?.status)) return 'pending'
-  } catch (e) {
-    if (!order.id || !axios.isAxiosError(e) || e.response?.status !== 404) throw e
   }
   const sub = await getSubscription()
   return sub.hasAccess && sub.level === order.level ? sub : 'pending'
@@ -126,7 +129,7 @@ export async function getVideoLink(id: string, signal?: AbortSignal): Promise<Vi
   const url = new URL(raw, location.origin)
   if (url.protocol !== 'https:' && url.origin !== location.origin) throw new Error('Недійсна адреса відео.')
   const end = Date.parse(data?.expiresAt ?? data?.expiration ?? data?.expiresOn ?? url.searchParams.get('se'))
-  const ttl = Number(data?.expiresInSeconds ?? data?.expiresIn)
+  const ttl = Number(data?.expiresInSeconds ?? data?.expiresIn ?? (data?.expiryMinutes * 60))
   const expiresAt = Number.isFinite(end) ? end : ttl > 0 ? Date.now() + ttl * 1000 : null
   if (expiresAt && expiresAt <= Date.now()) throw new Error('Термін дії посилання минув.')
   return { url: url.href, expiresAt }

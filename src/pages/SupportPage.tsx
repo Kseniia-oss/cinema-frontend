@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { apiError } from '../api/apiError'
 import { useAppSelector } from '../app/hooks'
-import {
-  STATUS_LABELS,
-  createTicket,
-  getMyTickets,
-  type SupportTicket,
-} from '../features/support/support.api'
+import { createTicket } from '../features/support/support.api'
+import { useTickets } from '../features/support/useTickets'
 import { getRoles } from '../features/auth/roles'
 import OperatorQueue from '../features/support/OperatorQueue'
 import TicketHistory from '../features/support/TicketHistory'
@@ -20,37 +16,30 @@ const MESSAGE_MAX = 2000
 export default function SupportPage() {
   const session = useAppSelector(s => s.auth.session)
   if (getRoles(session).some(role => ['operator','support','supportoperator','supportagent'].includes(role.toLowerCase()))) return <OperatorQueue key={session?.email} />
-  const user = session?.email
-  return <SupportForm key={user ?? 'guest'} loggedIn={Boolean(user)} />
+  if (!session) {
+    return (
+      <section className="support-page">
+        <h1>Підтримка</h1>
+        <div className="state-box">
+          <h3>Увійди, щоб написати в підтримку</h3>
+          <Link to="/login?next=/support" className="btn">Увійти</Link>
+        </div>
+      </section>
+    )
+  }
+
+  return <SupportForm key={session.email} />
 }
 
-function SupportForm({ loggedIn }: { loggedIn: boolean }) {
-
+function SupportForm() {
+  const [live, setLive] = useState(false)
+  const { tickets, loading: listLoading, error: listError, refresh: loadTickets, ready } = useTickets(false)
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [touched, setTouched] = useState(false)
   const [sending, setSending] = useState(false)
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [result, setResult] = useState<string | null>(null)
   const pending = useRef(false)
-
-  const [tickets, setTickets] = useState<SupportTicket[]>([])
-  const [listLoading, setListLoading] = useState(loggedIn)
-  const [revision, setRevision] = useState(0)
-  const [listError, setListError] = useState('')
-
-  function loadTickets() {
-    setListLoading(true)
-    setRevision(r => r + 1)
-  }
-  useEffect(() => {
-    if (!loggedIn) return
-    let active = true
-    getMyTickets()
-      .then(next => { if (active) { setTickets(next); setListError('') } })
-      .catch((e: unknown) => { if (active) setListError(apiError(e)) })
-      .finally(() => { if (active) setListLoading(false) })
-    return () => { active = false }
-  }, [loggedIn, revision])
 
   const subjectError = !subject.trim()
     ? 'Вкажи тему звернення.'
@@ -68,46 +57,40 @@ function SupportForm({ loggedIn }: { loggedIn: boolean }) {
     event.preventDefault()
     setTouched(true)
 
-    if (pending.current || subjectError || messageError) return
+    if (pending.current || !ready || tickets.length || listLoading || subjectError || messageError) return
 
     pending.current = true
     setSending(true)
     setResult(null)
 
     try {
-      await createTicket(subject.trim(), message.trim())
-      setResult({ ok: true, text: 'Звернення надіслано. Статус з’явиться у списку нижче.' })
+      await createTicket(subject.trim(), message.trim(), live)
       setSubject('')
       setMessage('')
       setTouched(false)
-      void loadTickets()
+      loadTickets()
     } catch (cause: unknown) {
-
-      setResult({ ok: false, text: `Немає підтвердження надсилання. ${apiError(cause)}` })
+      setResult(apiError(cause))
+      loadTickets()
     } finally {
       pending.current = false
       setSending(false)
     }
   }
 
-  if (!loggedIn) {
-    return (
-      <section className="support-page">
-        <h1>Підтримка</h1>
-        <div className="state-box">
-          <h3>Увійди, щоб написати в підтримку</h3>
-          <Link to="/login?next=/support" className="btn">Увійти</Link>
-        </div>
-      </section>
-    )
-  }
-
   return (
     <section className="support-page">
       <h1>Підтримка</h1>
 
-      <form className="support-form glass" onSubmit={handleSubmit} noValidate>
+      {ready && !tickets.length && <form className="support-form glass" onSubmit={handleSubmit} noValidate>
         <h2>Нове звернення</h2>
+        <div className="queue-actions" role="group" aria-label="Спосіб зв’язку">
+          {[false, true].map(mode => <button type="button" key={String(mode)} aria-pressed={live === mode}
+            className={live === mode ? 'btn' : 'btn btn--glass'} disabled={sending}
+            onClick={() => { setLive(mode); setResult(null) }}>
+            {mode ? 'Живий чат' : 'Електронна пошта'}
+          </button>)}
+        </div>
 
         <div className="support-field">
           <label htmlFor="support-subject">Тема</label>
@@ -125,19 +108,12 @@ function SupportForm({ loggedIn }: { loggedIn: boolean }) {
           {touched && messageError && <p className="support-error" role="alert">{messageError}</p>}
         </div>
 
-        <button type="submit" className="btn" disabled={sending}>
+        <button type="submit" className="btn" disabled={sending || listLoading}>
           {sending ? 'Надсилаємо…' : 'Надіслати'}
         </button>
 
-        <div aria-live="polite">
-          {result && (
-            <p className={result.ok ? 'support-success' : 'support-error'}
-              role={result.ok ? 'status' : 'alert'}>
-              {result.text}
-            </p>
-          )}
-        </div>
-      </form>
+        {result && <p className="support-error" role="alert">{result}</p>}
+      </form>}
 
       <section className="support-list glass" aria-labelledby="support-list-title">
         <div className="support-list-head">
@@ -147,33 +123,10 @@ function SupportForm({ loggedIn }: { loggedIn: boolean }) {
           </button>
         </div>
 
-        {listLoading && tickets.length === 0 ? (
-          <p role="status">Завантажуємо звернення…</p>
-        ) : listError ? (
-          <p className="support-error" role="alert">{listError}</p>
-        ) : tickets.length === 0 ? (
-          <p>Звернень поки немає.</p>
-        ) : (
-          <ul>
-            {tickets.map((ticket) => (
-              <li key={ticket.id}>
-                <div>
-                  <strong>{ticket.subject}</strong>
-                  {ticket.createdAt && (
-                    <span className="support-date">
-                      {new Date(ticket.createdAt).toLocaleDateString('uk-UA')}
-                    </span>
-                  )}
-                  {ticket.lastReply && <p className="support-reply">Відповідь: {ticket.lastReply}</p>}
-                  <TicketHistory messages={ticket.messages} />
-                </div>
-                <span className={`support-status support-status--${ticket.status}`}>
-                  {STATUS_LABELS[ticket.status]}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {!ready && listLoading && <p role="status">Завантажуємо звернення…</p>}
+        {listError && <p className="support-error" role="alert">{listError}</p>}
+        {ready && !listError && tickets.length === 0 && <p>Звернень поки немає.</p>}
+        {tickets.map(ticket => <TicketHistory key={ticket.id} ticket={ticket} refresh={loadTickets} />)}
       </section>
     </section>
   )
