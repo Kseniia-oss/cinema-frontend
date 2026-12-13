@@ -14,5 +14,4 @@ export type { ShaderFillProps } from './components/ShaderFill.js'
 export { DEFAULT_MANIFEST } from './useShaderRuntime.js'
 export { useWebGPUDevice } from './webgpu.js'
 
-// For maintaining backwards compatibility.
 export { ShaderEffect as CustomEffect } from './components/ShaderEffect.js'

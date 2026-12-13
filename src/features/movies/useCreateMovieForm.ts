@@ -8,22 +8,13 @@ import {
   type MovieFormValues,
 } from './movieForm.validation'
 import { useMovie } from './useMovie'
-import { useEffect } from 'react'
-import { LEVEL_FREE, serverFilmAccessField } from '../subscription/subscription.api'
+import { LEVEL_FREE } from '../subscription/subscription.api'
 
 export function useCreateMovieForm() {
   const { id } = useParams()
   const navigate = useNavigate()
   const detail = useMovie(id)
   const [submitError, setSubmitError] = useState('')
-  const [accessField, setAccessField] = useState<'requiredSubscription' | 'subscriptionLevel' | null | undefined>()
-
-  useEffect(() => {
-    let active = true
-    serverFilmAccessField().then((field) => { if (active) setAccessField(field) })
-    return () => { active = false }
-  }, [])
-
   const formik = useFormik<MovieFormValues>({
     initialValues: {
       title: detail.movie?.title ?? '',
@@ -45,7 +36,7 @@ export function useCreateMovieForm() {
         title: values.title.trim(),
         description: [values.genre.trim() ? 'Жанр: ' + values.genre.trim().replace(/[.]+$/, '') + '.' : '', values.description.trim()].filter(Boolean).join(' '),
         year: Number(values.year),
-        ...(accessField ? { [accessField]: Number(values.access) || LEVEL_FREE } : {}),
+        requiredSubscription: Number(values.access),
       }
 
       try {
@@ -65,7 +56,6 @@ export function useCreateMovieForm() {
   return {
     formik,
     isEditing: id !== undefined,
-    accessSupported: accessField === undefined ? undefined : accessField !== null,
     detail,
     submitError,
   }

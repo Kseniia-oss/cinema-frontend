@@ -1,36 +1,47 @@
+import { useLocation } from 'react-router'
 import { useState } from 'react'
 import { SORT_OPTIONS, YEAR_RANGES, useCatalog, type CatalogSort } from '../features/movies/useCatalog'
 import MovieCard from '../components/MovieCard'
+import Pagination from '../components/Pagination'
 import './CatalogPage.css'
 
-function pageList(current: number, total: number): (number | '…')[] {
-  if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1)
-  const pages = new Set([1, 2, current - 1, current, current + 1, total])
-  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b)
-  const out: (number | '…')[] = []
-  sorted.forEach((p, i) => {
-    if (i > 0 && p - sorted[i - 1] > 1) out.push('…')
-    out.push(p)
-  })
-  return out
+const types = ['Фільми','Серіали','Мультфільми','Подкасти','Мюзикли','ТВ-шоу']
+
+export function Types({value,onChange}:{value:string;onChange:(type:string)=>void}) {
+  return <div className="type-chips">{['',...types].map(t=><button key={t} type="button" aria-pressed={t===value} onClick={()=>onChange(t)}>{t||'Усі'}</button>)}</div>
 }
 
 export default function CatalogPage() {
+  const {pathname}=useLocation()
+  const title=pathname==='/new'?'Новинки':pathname==='/popular'?'Популярне':'Каталог'
   const [open, setOpen] = useState(false)
   const catalog = useCatalog()
+  const genres = catalog.genres
   const { movies, isLoading, error, retryLoading } = catalog
 
   return (
     <div className="catalog-page">
-      <h1 className="catalog-title">Каталог</h1>
+      <h1 className="catalog-title">{title}</h1>
 
       <div className="catalog-layout">
-        <button type="button" className="mobile-filter" aria-expanded={open} aria-controls="filter-panel" onClick={() => setOpen(!open)}>{open ? 'Сховати фільтри' : 'Фільтри'}</button>
         <aside id="filter-panel" className={'catalog-filters glass' + (open ? ' is-open' : '')} aria-label="Фільтри">
-          <h2>Фільтри</h2>
+          <h2>Фільтри<button type="button" className="mobile-filter" aria-label="Закрити" onClick={()=>setOpen(false)}>×</button></h2>
 
+          <fieldset className="desktop-types"><legend>Тип контенту</legend>
+            <div className="radio-grid">{['',...types].map(t=><label key={t} className="radio"><input type="radio" name="type" checked={catalog.content===t} onChange={()=>catalog.setContent(t)}/>{t||'Усі'}</label>)}</div>
+          </fieldset>
+          {catalog.countries.length>0 && <fieldset><legend>Країна</legend>
+            <select className="catalog-sort" value={catalog.country} aria-label="Країна" onChange={e=>catalog.setCountry(e.target.value)}><option value="">Усі</option>{catalog.countries.map(g=><option key={g}>{g}</option>)}</select>
+          </fieldset>}
+          <fieldset><legend>Жанр</legend><div className="genre-list">
+            {['',...genres].map(g=><button type="button" key={g} aria-pressed={catalog.genre===g} onClick={()=>catalog.setGenre(g===catalog.genre?'':g)}>{g||'Усі'}</button>)}
+          </div></fieldset>
           <fieldset>
-            <legend>Жанр</legend><select className="catalog-sort" aria-label="Жанр" value={catalog.genre} onChange={e => catalog.setGenre(e.target.value)}><option value="">Усі жанри</option>{catalog.genres.map(g => <option key={g}>{g}</option>)}</select>
+            <legend>Тариф фільму</legend>
+            <select className="catalog-sort" aria-label="Тариф фільму" value={catalog.level} onChange={e => catalog.setLevel(e.target.value)}>
+              <option value="">Усі тарифи</option><option value="1">Free</option>
+              <option value="2">Standard</option><option value="3">Pro</option>
+            </select>
           </fieldset>
           <fieldset>
             <legend>Рік</legend>
@@ -59,7 +70,7 @@ export default function CatalogPage() {
           </fieldset>
 
           <fieldset>
-            <legend>Мінімальний рейтинг</legend>
+            <legend>Рейтинг</legend>
             <input
               className="rating-range"
               type="range"
@@ -76,6 +87,7 @@ export default function CatalogPage() {
             </div>
           </fieldset>
 
+          <button type="button" className="mobile-filter btn" onClick={()=>setOpen(false)}>Показати результати</button>
           <button type="button" className="btn btn--glass" onClick={catalog.reset} disabled={!catalog.hasFilters}>
             Скинути фільтри
           </button>
@@ -90,7 +102,7 @@ export default function CatalogPage() {
               </svg>
               <input
                 type="search"
-                placeholder="Пошук за назвою…"
+                maxLength={250} placeholder="Пошук за назвою…"
                 aria-label="Пошук за назвою"
                 value={catalog.query}
                 onChange={(event) => catalog.setQuery(event.target.value)}
@@ -107,8 +119,9 @@ export default function CatalogPage() {
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
+            <button type="button" aria-label="Фільтри" className="mobile-filter" aria-expanded={open} aria-controls="filter-panel" onClick={()=>setOpen(!open)}><img src="/astera/filter.svg" alt=""/></button>
           </div>
-
+          <Types value={catalog.content} onChange={catalog.setContent}/>
           {catalog.invalidYear ? (
             <div className="state-box" role="status">Введи рік із чотирьох цифр.</div>
           ) : isLoading ? (
@@ -132,34 +145,14 @@ export default function CatalogPage() {
             </div>
           ) : (
             <>
-              <p className="catalog-count" role="status">Знайдено: {catalog.total}</p>
+              <p className="sr-only" role="status">Знайдено: {catalog.total}</p>
               <div className="catalog-grid">
                 {catalog.items.map((movie) => (
                   <MovieCard key={movie.id} movie={movie} />
                 ))}
               </div>
 
-              {catalog.totalPages > 1 && (
-                <nav className="pagination" aria-label="Сторінки каталогу">
-                  <button type="button" aria-label="Попередня сторінка" disabled={catalog.page === 1} onClick={() => catalog.setPage(catalog.page - 1)}>‹</button>
-                  {pageList(catalog.page, catalog.totalPages).map((item, index) =>
-                    item === '…' ? (
-                      <span key={`gap-${index}`} aria-hidden="true">…</span>
-                    ) : (
-                      <button
-                        key={item}
-                        type="button"
-                        aria-current={item === catalog.page ? 'page' : undefined}
-                        className={item === catalog.page ? 'is-active' : ''}
-                        onClick={() => catalog.setPage(item)}
-                      >
-                        {item}
-                      </button>
-                    ),
-                  )}
-                  <button type="button" aria-label="Наступна сторінка" disabled={catalog.page === catalog.totalPages} onClick={() => catalog.setPage(catalog.page + 1)}>›</button>
-                </nav>
-              )}
+              <Pagination page={catalog.page} totalPages={catalog.totalPages} setPage={catalog.setPage}/>
             </>
           )}
         </section>

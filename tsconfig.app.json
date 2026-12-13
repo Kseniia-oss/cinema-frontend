@@ -20,5 +20,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
+  "exclude": ["src/lib/custom-effects/CodeComponentId_*.ts"],
   "include": ["src"]
 }

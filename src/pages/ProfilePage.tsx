@@ -1,3 +1,5 @@
+import { useLogout } from '../features/auth/useLogout'
+import { canEditMovies } from '../features/auth/roles'
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { useAppSelector } from '../app/hooks'
@@ -17,10 +19,11 @@ const STATUS_LABEL: Record<SubscriptionStatus, string> = {
 export default function ProfilePage() {
   const session = useAppSelector((s) => s.auth.session)
   const { loading, subscription, error, reload } = useSubscription()
+  const {handleLogout,isLoggingOut}=useLogout()
   const [busy, setBusy] = useState(false)
   const [portalError, setPortalError] = useState('')
 
-  if (!session) return <Navigate to="/login" replace />
+  if (!session) return <Navigate to="/login?next=/profile" replace />
 
   async function manage() {
     if (busy) return
@@ -34,14 +37,13 @@ export default function ProfilePage() {
     }
   }
 
-  const hasPlan = subscription.status !== 'none'
-  // Автопродовження вимкнено, але доступ ще діє → показуємо «Завершується»
+  const hasPlan = subscription.hasAccess || ['pending','past_due'].includes(subscription.status)
   const label = subscription.hasAccess && !subscription.autoRenew && subscription.status === 'active'
     ? STATUS_LABEL.canceled
-    : STATUS_LABEL[subscription.status]
+    : subscription.status === 'canceled' ? 'Завершена' : STATUS_LABEL[subscription.status]
 
   return (
-    <section className="subscription-page">
+    <section className="subscription-page account-page">
       <header className="profile-head">
         <h1>Профіль</h1>
         <div className="profile-user">
@@ -88,6 +90,7 @@ export default function ProfilePage() {
             {portalError && <p role="alert" className="subscription-error">{portalError}</p>}
 
             <div className="subscription-actions">
+              {subscription.hasAccess && subscription.level === 2 && <Link className="btn" to="/subscription?level=3">Перейти на Pro</Link>}
               {hasPlan ? (
                 <button type="button" className="btn" onClick={manage} disabled={busy}>
                   {busy ? 'Відкриваємо…' : 'Керувати підпискою'}
@@ -99,6 +102,15 @@ export default function ProfilePage() {
           </>
         )}
       </article>
+      {subscription.history.length > 0 && <article className="subscription-card glass">
+        <h2>Історія підписки</h2>
+        {subscription.history.map((item, i) => <div key={i} className="plan-event"><strong>{item.action}</strong>
+          <span>{formatDate(item.date)} · {item.result}</span></div>)}
+      </article>}
+      <div className="subscription-actions profile-tools">
+        {canEditMovies(session) && <Link to="/admin">Адмінпанель</Link>}
+        <Link to="/favorites">Обране</Link><Link to="/support">Підтримка</Link><button className="btn btn--glass" onClick={reload}>Оновити дані</button>
+        <button disabled={isLoggingOut} className="btn btn--glass" onClick={handleLogout}>Вийти</button></div>
     </section>
   )
 }

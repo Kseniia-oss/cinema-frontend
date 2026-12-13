@@ -8,6 +8,8 @@ import {
   getMyTickets,
   type SupportTicket,
 } from '../features/support/support.api'
+import { getRoles } from '../features/auth/roles'
+import OperatorQueue from '../features/support/OperatorQueue'
 import TicketHistory from '../features/support/TicketHistory'
 import './SupportPage.css'
 
@@ -16,7 +18,9 @@ const MESSAGE_MIN = 10
 const MESSAGE_MAX = 2000
 
 export default function SupportPage() {
-  const user = useAppSelector(s => s.auth.session?.email)
+  const session = useAppSelector(s => s.auth.session)
+  if (getRoles(session).some(role => ['operator','support','supportoperator','supportagent'].includes(role.toLowerCase()))) return <OperatorQueue key={session?.email} />
+  const user = session?.email
   return <SupportForm key={user ?? 'guest'} loggedIn={Boolean(user)} />
 }
 
@@ -92,8 +96,7 @@ function SupportForm({ loggedIn }: { loggedIn: boolean }) {
         <h1>Підтримка</h1>
         <div className="state-box">
           <h3>Увійди, щоб написати в підтримку</h3>
-          <p>Так ми зможемо показати статус звернення й відповідь оператора.</p>
-          <Link to="/login" className="btn">Увійти</Link>
+          <Link to="/login?next=/support" className="btn">Увійти</Link>
         </div>
       </section>
     )
@@ -162,7 +165,7 @@ function SupportForm({ loggedIn }: { loggedIn: boolean }) {
                     </span>
                   )}
                   {ticket.lastReply && <p className="support-reply">Відповідь: {ticket.lastReply}</p>}
-                  <TicketHistory id={ticket.id} />
+                  <TicketHistory key={revision} id={ticket.id} messages={ticket.messages} />
                 </div>
                 <span className={`support-status support-status--${ticket.status}`}>
                   {STATUS_LABELS[ticket.status]}

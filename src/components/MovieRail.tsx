@@ -24,7 +24,7 @@ export default function MovieRail({ id, title, movies }: MovieRailProps) {
     <section id={id} className="rail" aria-labelledby={`${id}-title`}>
       <div className="rail-heading">
         <h2 id={`${id}-title`}>{title}</h2>
-        <Link to="/catalog" className="rail-more">Більше →</Link>
+        <Link to={id==='popular'?'/popular':id==='new'?'/new':id==='recommended'?'/recommendations':'/catalog'} className="rail-more" >Більше →</Link>
       </div>
 
       <div className="rail-body">

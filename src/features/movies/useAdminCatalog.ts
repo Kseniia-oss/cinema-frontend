@@ -10,7 +10,7 @@ export type AdminSort =
   | 'added-desc'
   | 'added-asc'
 
-export const ADMIN_PAGE_SIZE = 10
+export const ADMIN_PAGE_SIZE = 8
 
 export const ADMIN_SORTS: { value: AdminSort; label: string }[] = [
   { value: 'title', label: 'Назва А–Я' },

@@ -13,7 +13,7 @@ export default function LoginPage() {
     notice,
   } = useLoginForm()
 
-  const error = (name: 'userName' | 'email' | 'password') =>
+  const error = (name: 'email' | 'password') =>
     formik.touched[name] ? formik.errors[name] : undefined
 
   return (
@@ -35,20 +35,10 @@ export default function LoginPage() {
         noValidate
       >
         <AuthField
-          name="userName"
-          placeholder="Ім’я користувача"
-          autoComplete="username"
-          value={formik.values.userName}
-          error={error('userName')}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-        />
-
-        <AuthField
           name="email"
           type="email"
           placeholder="Електронна пошта"
-          autoComplete="email"
+          autoComplete="username"
           value={formik.values.email}
           error={error('email')}
           onChange={formik.handleChange}
@@ -101,7 +91,7 @@ export default function LoginPage() {
       </div>
 
       <div className="auth-alternatives">
-        {!formik.isSubmitting && <GoogleAuthButton />}
+        <GoogleAuthButton disabled={formik.isSubmitting}/>
 
         <Link to="/" className="auth-button auth-button--glass">
           Увійти як гість

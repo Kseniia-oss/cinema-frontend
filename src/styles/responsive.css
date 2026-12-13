@@ -33,7 +33,7 @@ textarea {
 }
 
 .app-layout .container {
-  width: min(1200px, calc(100% - 48px));
+  width: var(--page);
   min-width: 0;
 }
 
@@ -51,7 +51,7 @@ textarea {
 }
 
 .site-header .header-content {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .site-header .navigation {
@@ -159,17 +159,7 @@ textarea {
 
 @media (max-width: 600px) {
   .app-layout .container {
-    width: calc(100% - 32px);
-  }
-
-  .app-layout .main-content {
-    padding-block: 24px;
-  }
-
-  .site-header .header-content {
-    min-height: auto;
-    gap: 12px;
-    padding-block: 12px;
+    width: var(--page);
   }
 
   .site-header .navigation {

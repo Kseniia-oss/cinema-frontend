@@ -4,3 +4,13 @@
 .favorites-missing p { margin: 0 0 12px; opacity: 0.75; }
 .favorites-missing ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .favorites-missing li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.recommend-caption{font-size:18px;line-height:29px;margin:-15px 0 30px}
+.favorites-tools{justify-content:space-between}
+@media(min-width:1301px){.favorites-tools .type-chips{flex:0 1 632px}}
+@media(max-width:760px){
+.recommend-caption{font-size:13px;line-height:18px;text-align:center;margin:-12px 0 18px}
+[data-view="/recommendations"] .favorites-tools{display:flex;flex-wrap:nowrap;gap:6px}
+[data-view="/recommendations"] .favorites-tools>.type-chips{margin:0;min-width:0}
+[data-view="/recommendations"] .catalog-sort{flex-shrink:0}
+}

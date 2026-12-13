@@ -22,16 +22,20 @@ export function useSubscription() {
   const current = state?.key === key ? state : undefined
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
 
+  useEffect(() => {
+    function restore(e: PageTransitionEvent) { if (e.persisted) reload() }
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [reload])
   return {
     loggedIn: Boolean(session),
     loading: Boolean(key && !current),
     subscription: session ? current?.subscription ?? NO_SUBSCRIPTION : NO_SUBSCRIPTION,
     error: current?.error,
-    /** Чи можна дивитися фільм такого рівня. Невідомий рівень не блокуємо — рішення за сервером. */
     canWatch: (filmLevel: number) => {
       const sub = current?.subscription
       if (!session || !sub?.hasAccess) return false
-      return sub.level === null || sub.level >= filmLevel
+      return sub.level !== null && sub.level >= filmLevel
     },
     reload,
   }

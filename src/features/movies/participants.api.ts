@@ -27,7 +27,7 @@ export async function readCast(filmId: string, signal?: AbortSignal) {
     if (!movie) throw new Error('У записі участі немає ID фільму.')
     if (movie !== filmId) continue
     const participantId = text(x.participantId ?? (x.participant && row(x.participant).id))
-    const role = text(x.participantRole ?? x.role)
+    const role = Array.isArray(x.participantRoles) ? x.participantRoles.map(text).filter(Boolean).join(', ') : text(x.participantRole ?? x.role)
     if (!participantId || !role) throw new Error('У записі участі немає людини або ролі.')
     assignments.push({ id: text(x.id ?? x.filmParticipationId), participantId, role })
   }
@@ -38,13 +38,13 @@ export async function getFilmParticipants(filmId: string): Promise<FilmCastMembe
   const result = new Map<string, FilmCastMember>()
   for (const a of assignments) {
     const p = result.get(a.participantId) ?? { id: a.participantId, name: persons.find(x => x.id === a.participantId)?.name ?? 'Ім’я недоступне', roles: [] }
-    if (!p.roles.includes(a.role)) p.roles.push(a.role)
+    for (const role of a.role.split(', ')) if (!p.roles.includes(role)) p.roles.push(role)
     result.set(p.id, p)
   }
   return [...result.values()]
 }
 export function saveAssignment(filmId: string, participantId: string, participantRole: string, id?: string) {
-  const data = { filmId, participantId, participantRole: participantRole.trim() }
+  const data = { filmId, participantId, participantRoles: participantRole.split(',').map(s=>s.trim()).filter(Boolean) }
   return id ? apiClient.put(links + '/Update', data, { params: { id } }) : apiClient.post(links + '/Create', data)
 }
 export function removeAssignment(id: string) { return apiClient.delete(links + '/Delete', { params: { id } }) }

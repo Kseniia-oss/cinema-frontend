@@ -1,3 +1,5 @@
+import GoogleIcon from '../../components/GoogleIcon'
+import { loginDestination } from './loginDestination'
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router'
@@ -7,10 +9,10 @@ import { getAuthErrorMessage } from './auth.errors'
 import { saveSession } from './auth.session'
 import { sessionStarted } from './authSlice'
 
-const CLIENT_ID =
+const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ||
   '174450574248-q5fs4f3ulvcqrr3bupn9tb9hd545mmd2.apps.googleusercontent.com'
 
-export default function GoogleAuthButton() {
+export default function GoogleAuthButton({ register=false, disabled=false }: { register?:boolean; disabled?:boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
@@ -43,7 +45,7 @@ export default function GoogleAuthButton() {
 
         saveSession(session)
         dispatch(sessionStarted(session))
-        navigate('/', { replace: true })
+        navigate(loginDestination(), { replace: true })
       } catch (error: unknown) {
         if (!active) return
 
@@ -82,8 +84,9 @@ export default function GoogleAuthButton() {
       google.accounts.id.renderButton(element, {
         type: 'standard',
         theme: 'outline',
-        size: 'medium',
-        text: 'signin_with',
+        logo_alignment: 'center',
+        size: 'large',
+        text: register && window.matchMedia('(max-width: 760px)').matches ? 'signup_with' : 'signin_with',
         shape: 'rectangular',
         locale: 'uk',
         width,
@@ -117,27 +120,15 @@ export default function GoogleAuthButton() {
       script?.removeEventListener('error', onLoadError)
       element.replaceChildren()
     }
-  }, [dispatch, navigate])
+  }, [dispatch, navigate, register])
 
   return (
-    <div style={{ width: '100%', minWidth: 0 }}>
-      <div
-        ref={container}
-        style={{
-          width: '100%',
-          maxWidth: 400,
-          minHeight: 44,
-          marginInline: 'auto',
-          display: 'grid',
-          alignItems: 'center',
-        }}
-      />
-
-      {notice && (
-        <p className="auth-notice" role="status">
-          {notice}
-        </p>
-      )}
+    <div className="auth-google" inert={disabled}>
+      <div className="auth-google-wrap">
+        <div className="auth-google-provider" ref={container} />
+        <span className="auth-google-loading" aria-hidden="true"><GoogleIcon />{register && window.matchMedia('(max-width: 760px)').matches ? 'Створити через Google' : 'Увійти через Google'}</span>
+      </div>
+      {notice && <p className="auth-notice" role="status">{notice}</p>}
     </div>
   )
 }

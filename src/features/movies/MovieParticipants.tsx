@@ -23,6 +23,7 @@ function CastSection({ movieId }: { movieId: string }) {
     }
   }, [movieId, attempt])
 
+  if (state.status==='ready' && !state.people.length) return null
   return (
     <section aria-label="Учасники фільму">
       <h2>Учасники</h2>
@@ -41,9 +42,6 @@ function CastSection({ movieId }: { movieId: string }) {
         </div>
       )}
 
-      {state.status === 'ready' && state.people.length === 0 && (
-        <p>Склад фільму поки не додано.</p>
-      )}
 
       {state.status === 'ready' && state.people.length > 0 && (
         <ul className="cast-list">

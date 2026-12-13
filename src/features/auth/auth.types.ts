@@ -1,5 +1,4 @@
 export interface LoginFormValues {
-  userName: string
   email: string
   password: string
   rememberMe: boolean
@@ -18,6 +17,7 @@ export interface ForgotPasswordFormValues {
 }
 
 export interface AuthRequest {
+  rememberMe?: boolean
   userName: string
   email: string
   password: string

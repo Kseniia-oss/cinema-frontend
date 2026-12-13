@@ -1,216 +1,130 @@
+import axios from 'axios'
 import { apiClient } from '../../api/apiClient'
+import { readSession } from '../auth/auth.session'
 
-/**
- * ВАЖЛИВО: маршрути нижче — робочі припущення, поки Себастьян і Олександр
- * не скинули остаточний Swagger. Коли відповідь буде — міняємо ТІЛЬКИ цей об'єкт.
- */
-export const SUBSCRIPTION_ROUTES = {
-  current: '/api/Subscription/Get', // GET  → дані підписки користувача
-  checkout: '/api/Payments/createSession', // POST ?level=2|3 → посилання на Stripe Checkout (опубліковано)
-  portal: '/api/Payments/createCustomerPortalSession', // POST → посилання на кабінет Stripe (опубліковано)
-  videoLink: '/api/Video/GetTempUrl', // GET ?id= → тимчасове посилання на відео (опубліковано)
-} as const
-
-/** Ціни лише для відображення. Реальну суму бере Stripe на сервері. За замовчуванням — ціни від бекендера ($10 і $15). */
-export const PLAN_PRICE_LABELS: Record<number, string> = {
-  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '$10',
-  3: import.meta.env.VITE_PRICE_PRO?.trim() || '$15',
+export const LEVEL_FREE = 1, LEVEL_STANDARD = 2, LEVEL_PRO = 3
+export const LEVEL_NAMES: Record<number,string> = { 1: 'Free', 2: 'Standard', 3: 'Pro' }
+export const levelName = (level: number) => LEVEL_NAMES[level] ?? 'Невідомий тариф'
+export const PLAN_PRICE_LABELS: Record<number,string> = {
+  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '',
+  3: import.meta.env.VITE_PRICE_PRO?.trim() || '',
 }
-
-/** Рівні з бекенду (enum SubscriptionLevel, оновлено 06.12): 1 — Free, 2 — Standard, 3 — Pro. */
-export const LEVEL_FREE = 1
-export const LEVEL_STANDARD = 2
-export const LEVEL_PRO = 3
-export const LEVEL_NAMES: Record<number, string> = { 1: 'Безкоштовний', 2: 'Standard', 3: 'Pro' }
-export const levelName = (level: number) => LEVEL_NAMES[level] ?? `Рівень ${level}`
-
-export type SubscriptionStatus =
-  | 'none'
-  | 'pending'
-  | 'active'
-  | 'past_due'
-  | 'canceled'
-
+export type SubscriptionStatus = 'none' | 'active' | 'pending' | 'past_due' | 'canceled'
+export type HistoryItem = { date: string; action: string; result: string }
 export interface Subscription {
-  planName: string
-  /** Рівень тарифу (1 Standard, 2 Pro); null — сервер його не повідомив. */
-  level: number | null
-  status: SubscriptionStatus
-  paidUntil: string | null
-  autoRenew: boolean
-  hasAccess: boolean
+  level: number | null; planName: string; status: SubscriptionStatus
+  paidUntil: string | null; autoRenew: boolean; hasAccess: boolean; history: HistoryItem[]
 }
-
-export interface VideoLink {
-  url: string
-  expiresAt: number | null
-}
-
-function pick(source: Record<string, unknown>, keys: string[]): unknown {
-  for (const key of keys) if (source[key] != null) return source[key]
-  return undefined
-}
-
-function toStatus(value: unknown): SubscriptionStatus {
-  const text = String(value ?? '').toLowerCase().replace(/[\s-]/g, '_')
-  if (['active', 'trialing', 'paid'].includes(text)) return 'active'
-  if (['pending', 'incomplete', 'processing'].includes(text)) return 'pending'
-  if (['past_due', 'pastdue', 'unpaid', 'failed', 'payment_failed'].includes(text)) return 'past_due'
-  if (['canceled', 'cancelled', 'expired', 'ended', 'inactive'].includes(text)) return 'canceled'
-  return 'none'
-}
-
 export const NO_SUBSCRIPTION: Subscription = {
-  planName: '',
-  level: null,
-  status: 'none',
-  paidUntil: null,
-  autoRenew: false,
-  hasAccess: false,
+  level: 1, planName: 'Free', status: 'none', paidUntil: null, autoRenew: false, hasAccess: false, history: [],
 }
-
-export function parseSubscription(data: unknown): Subscription {
-  if (!data || typeof data !== 'object') return NO_SUBSCRIPTION
-  const raw = data as Record<string, unknown>
-
-  const status = toStatus(pick(raw, ['status', 'state', 'subscriptionStatus']))
-  const end = pick(raw, ['paidUntil', 'currentPeriodEnd', 'periodEnd', 'endDate', 'expiresAt'])
+const routes = {
+  current: import.meta.env.VITE_SUBSCRIPTION_PATH || '/api/Subscription/Get',
+  checkout: import.meta.env.VITE_CHECKOUT_PATH || '/api/Payments/createSession',
+  portal: import.meta.env.VITE_PORTAL_PATH || '/api/Payments/createCustomerPortalSession',
+  quote: import.meta.env.VITE_QUOTE_PATH || '/api/Payments/upgradePreview',
+  upgrade: import.meta.env.VITE_UPGRADE_PATH || '/api/Payments/upgrade',
+  status: import.meta.env.VITE_PAYMENT_STATUS_PATH || '/api/Payments/status',
+}
+function record(value: unknown): Record<string,unknown> {
+  return value && typeof value === 'object' ? value as Record<string,unknown> : {}
+}
+export function parseSubscription(value: unknown): Subscription {
+  if (value === null) return NO_SUBSCRIPTION
+  const data = record(value)
+  const raw = data.subscription !== undefined ? record(data.subscription) : data
+  if (data.subscription === null && !data.subscriptionLevel) return NO_SUBSCRIPTION
+  const plan = raw.level ?? raw.subscriptionLevel ?? raw.plan ?? raw.planName ?? raw.tier
+  const level = Number(plan) || Number(Object.keys(LEVEL_NAMES).find(k => LEVEL_NAMES[+k].toLowerCase() === String(plan).toLowerCase()))
+  const state = String(raw.status ?? raw.subscriptionStatus ?? raw.state ?? '').toLowerCase()
+  if (level === 1 || state === 'none') return { ...NO_SUBSCRIPTION, history: history(raw.history) }
+  if (![2,3].includes(level)) throw new Error('Сервер не вказав поточний тариф.')
+  const end = raw.paidUntil ?? raw.currentPeriodEnd ?? raw.subscriptionEndDate ?? raw.endDate ?? raw.expiresAt
   const paidUntil = typeof end === 'string' && Number.isFinite(Date.parse(end)) ? end : null
-  const autoRaw = pick(raw, ['autoRenew', 'autoRenewal', 'isAutoRenew'])
-  const cancelAtEnd = pick(raw, ['cancelAtPeriodEnd'])
-  const autoRenew = typeof autoRaw === 'boolean' ? autoRaw : cancelAtEnd === true ? false : status === 'active'
-  const planRaw = pick(raw, ['planName', 'plan', 'tariff', 'tier', 'name'])
-  const levelRaw = pick(raw, ['level', 'subscriptionLevel', 'tierLevel', 'plan', 'tier'])
-  const levelByName = typeof levelRaw === 'string'
-    ? Object.entries(LEVEL_NAMES).find(([, name]) => name.toLowerCase() === levelRaw.toLowerCase())?.[0]
-    : undefined
-  const levelNumber = typeof levelRaw === 'number' ? levelRaw : levelByName !== undefined ? Number(levelByName) : null
-  const planName = typeof planRaw === 'string' ? planRaw : typeof planRaw === 'number' ? levelName(planRaw) : ''
-
-  // Після вимкнення автопродовження доступ лишається до кінця оплаченого періоду.
-  const stillPaid = paidUntil !== null && Date.parse(paidUntil) > Date.now()
-  const serverFlag = pick(raw, ['hasAccess', 'isActive'])
-  const hasAccess =
-    typeof serverFlag === 'boolean'
-      ? serverFlag
-      : status === 'active' || ((status === 'canceled' || status === 'past_due') && stillPaid)
-
-  return { planName, level: levelNumber, status: hasAccess && status === 'none' ? 'active' : status, paidUntil, autoRenew, hasAccess }
+  const expired = !!paidUntil && Date.parse(paidUntil) <= Date.now()
+  const status = expired || ['canceled','cancelled','expired','inactive'].includes(state) ? 'canceled'
+    : ['pending','incomplete','processing'].includes(state) ? 'pending'
+    : ['past_due','failed','unpaid'].includes(state) ? 'past_due'
+    : ['active','paid','trialing'].includes(state) || raw.hasAccess === true || raw.isActive === true ? 'active' : null
+  if (!status) throw new Error('Сервер не підтвердив стан підписки.')
+  const flag = raw.hasAccess ?? raw.isActive
+  const hasAccess = !expired && (typeof flag === 'boolean' ? flag : status === 'active' || (status === 'canceled' && !!paidUntil && state !== 'expired'))
+  const autoRenew = hasAccess && (raw.autoRenew ?? raw.autoRenewal ?? raw.isAutoRenew ?? (raw.cancelAtPeriodEnd === false)) === true
+  return { planName: levelName(level), level, status, paidUntil, autoRenew, hasAccess, history: history(raw.history) }
 }
-
+function history(items: unknown): HistoryItem[] {
+  return Array.isArray(items) ? items.filter(i => i && typeof i.action === 'string' && typeof i.result === 'string' && Number.isFinite(Date.parse(i.date))) : []
+}
 export async function getSubscription(): Promise<Subscription> {
-  if (!(await serverHasRoute('get', SUBSCRIPTION_ROUTES.current))) return NO_SUBSCRIPTION
   try {
-    const { data } = await apiClient.get<unknown>(SUBSCRIPTION_ROUTES.current)
-    return parseSubscription(data)
-  } catch (cause) {
-    // 404/204 = у користувача ще немає підписки
-    if (typeof cause === 'object' && cause && 'response' in cause) {
-      const status = (cause as { response?: { status?: number } }).response?.status
-      if (status === 404 || status === 204) return NO_SUBSCRIPTION
+    const { data, status } = await apiClient.get(routes.current)
+    return status === 204 ? NO_SUBSCRIPTION : parseSubscription(data)
+  } catch (e) {
+    if (!axios.isAxiosError(e) || e.response?.status !== 404) throw e
+    const { data } = await apiClient.get('/api/Profile/GetProfile')
+    if (!data || !('subscription' in record(data) || 'subscriptionLevel' in record(data))) {
+      throw new Error('Сервіс підписок недоступний. Онови дані трохи пізніше.', { cause: e })
     }
-    throw cause
+    return parseSubscription(data)
   }
 }
-
-/** Редірект дозволяємо лише на Stripe або на наш власний сайт. */
-export function safeRedirectUrl(value: unknown): string {
-  if (typeof value !== 'string') throw new Error('Сервер не повернув посилання.')
-  const target = new URL(value, window.location.origin)
-  const trusted =
-    target.origin === window.location.origin ||
-    (target.protocol === 'https:' && /(^|\.)stripe\.com$/i.test(target.hostname))
-  if (!trusted) throw new Error('Сервер повернув неочікуване посилання.')
-  return target.toString()
+export function safeRedirectUrl(raw: unknown) {
+  if (typeof raw !== 'string' || !raw.trim()) throw new Error('Сервер не повернув посилання на оплату.')
+  const url = new URL(raw, location.origin)
+  if (!['https://checkout.stripe.com','https://billing.stripe.com','https://invoice.stripe.com'].includes(url.origin)) throw new Error('Не вдалося перевірити адресу Stripe.')
+  return url.href
 }
-
-async function redirectPost(route: string, params?: Record<string, number>): Promise<string> {
-  const { data } = await apiClient.post<unknown>(route, undefined, { params })
-  const raw = typeof data === 'string' ? data : (data as Record<string, unknown> | null)?.url ?? (data as Record<string, unknown> | null)?.checkoutUrl ?? (data as Record<string, unknown> | null)?.sessionUrl
-  return safeRedirectUrl(raw)
+export type Quote = { amount: number; currency: string; quoteId: string; expiresAt: string }
+export async function getQuote(): Promise<Quote> {
+  const { data } = await apiClient.get(routes.quote, { params: { level: 3 } })
+  if (!Number.isSafeInteger(data?.amount) || data.amount < 0 || !/^[A-Z]{3}$/.test(data.currency) ||
+    !data.quoteId || !(Date.parse(data.expiresAt) > Date.now())) throw new Error('Не вдалося підтвердити суму доплати.')
+  return data
 }
-
-/* ---------- Що реально опубліковано на сервері (живий Swagger) ---------- */
-type Operation = { requestBody?: { content?: Record<string, { schema?: { $ref?: string; properties?: Record<string, unknown> } }> } }
-type Swagger = { paths?: Record<string, Record<string, Operation>>; components?: { schemas?: Record<string, { properties?: Record<string, unknown> }> } }
-let swaggerCache: Promise<Swagger> | undefined
-
-function loadSwagger(): Promise<Swagger> {
-  if (!swaggerCache) {
-    const base = import.meta.env.VITE_API_BASE_URL?.trim()
-    swaggerCache = (async () => {
-      if (!base) throw new Error('no api')
-      const response = await fetch(new URL('/swagger/v1/swagger.json', new URL(base, window.location.origin)), {
-        credentials: 'omit', signal: AbortSignal.timeout(8000),
-      })
-      if (!response.ok) throw new Error('swagger')
-      return (await response.json()) as Swagger
-    })().catch((cause) => { swaggerCache = undefined; throw cause })
-  }
-  return swaggerCache
-}
-
-export async function serverHasRoute(verb: 'get' | 'post' | 'put', route: string): Promise<boolean> {
+const key = () => 'astera.order:' + readSession()?.email
+export type Order = { film: string | null; level: number; id: string | null; created: number }
+export function readOrder(): Order | null {
   try {
-    const doc = await loadSwagger()
-    const path = Object.keys(doc.paths ?? {}).find((p) => p.toLowerCase() === route.toLowerCase())
-    return Boolean(path && doc.paths?.[path]?.[verb])
-  } catch {
-    return false
-  }
+    const order = JSON.parse(sessionStorage.getItem(key()) || 'null')
+    return order && [2,3].includes(order.level) && Date.now() - order.created < 86400000 ? order : null
+  } catch { return null }
 }
-
-/** Як сервер називає поле рівня доступу у FilmDto (null — поки не приймає взагалі). */
-export async function serverFilmAccessField(): Promise<'requiredSubscription' | 'subscriptionLevel' | null> {
-  try {
-    const doc = await loadSwagger()
-    const path = Object.keys(doc.paths ?? {}).find((p) => p.toLowerCase() === '/api/film/create')
-    const schema = path ? doc.paths?.[path]?.post?.requestBody?.content?.['application/json']?.schema : undefined
-    const resolved = schema?.$ref ? doc.components?.schemas?.[schema.$ref.split('/').pop() ?? ''] : schema
-    const names = Object.keys(resolved?.properties ?? {}).map((name) => name.toLowerCase())
-    if (names.includes('requiredsubscription')) return 'requiredSubscription'
-    if (names.includes('subscriptionlevel')) return 'subscriptionLevel'
-    return null
-  } catch {
-    return null
-  }
-}
-
-async function requireRoute(verb: 'get' | 'post', route: string, feature: string) {
-  if (!(await serverHasRoute(verb, route))) throw new Error(feature + ' поки недоступне: сервер ще не підключив цю функцію.')
-}
-
-/** level: 2 — Standard, 3 — Pro (query-параметр createSession). */
-export async function startCheckout(level: number) {
-  await requireRoute('post', SUBSCRIPTION_ROUTES.checkout, 'Оформлення підписки')
-  return redirectPost(SUBSCRIPTION_ROUTES.checkout, { level })
+export async function startCheckout(level: number, film: string | null, quote?: Quote) {
+  if (quote && Date.parse(quote.expiresAt) <= Date.now()) throw new Error('Час дії суми минув. Онови розрахунок.')
+  const owner = key()
+  const { data } = await apiClient.post(quote ? routes.upgrade : routes.checkout, quote ? { quoteId: quote.quoteId } : null, { params: { level } })
+  const url = safeRedirectUrl(typeof data === 'string' ? data : data?.url ?? data?.checkoutUrl ?? data?.sessionUrl)
+  if (owner !== key()) throw new Error('Акаунт змінився. Повтори оформлення.')
+  const id = data?.sessionId ?? new URL(url).pathname.match(/cs_(?:test|live)_[a-zA-Z0-9]+/)?.[0] ?? null
+  sessionStorage.setItem(owner, JSON.stringify({ film, level, id, created: Date.now() }))
+  return url
 }
 export async function openBillingPortal() {
-  await requireRoute('post', SUBSCRIPTION_ROUTES.portal, 'Керування підпискою')
-  return redirectPost(SUBSCRIPTION_ROUTES.portal)
+  const { data } = await apiClient.post(routes.portal)
+  return safeRedirectUrl(typeof data === 'string' ? data : data?.url ?? data?.sessionUrl ?? data?.portalUrl)
 }
-
-export async function getVideoLink(movieId: string): Promise<VideoLink> {
-  const { data } = await apiClient.get<unknown>(SUBSCRIPTION_ROUTES.videoLink, { params: { id: movieId } })
-  const raw = typeof data === 'string' ? { url: data } : ((data ?? {}) as Record<string, unknown>)
-  const url = pick(raw, ['url', 'link', 'videoUrl', 'sasUrl'])
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw new Error('Сервер не повернув посилання на відео.')
-
-  const at = pick(raw, ['expiresAt', 'expiresOn', 'expiration', 'expires'])
-  const inSeconds = pick(raw, ['expiresIn', 'expiresInSeconds'])
-  let expiresAt: number | null = null
-  if (typeof at === 'string' && Number.isFinite(Date.parse(at))) expiresAt = Date.parse(at)
-  else if (typeof inSeconds === 'number') expiresAt = Date.now() + inSeconds * 1000
-  return { url, expiresAt }
-}
-
-const RETURN_KEY = 'astera.subscription.returnFilm'
-export function rememberReturnFilm(id: string | null) {
+export async function checkPayment(sessionId: string, order: Order) {
+  if (order.id && order.id !== sessionId) throw new Error('Номер платежу не збігається.')
   try {
-    if (id) sessionStorage.setItem(RETURN_KEY, id)
-    else sessionStorage.removeItem(RETURN_KEY)
-  } catch { /* приватний режим — просто не запам'ятаємо */ }
+    const { data } = await apiClient.get(routes.status, { params: { sessionId } })
+    if (['failed','cancelled','canceled','expired'].includes(data?.status)) return 'failed'
+    if (!['paid','confirmed','succeeded'].includes(data?.status)) return 'pending'
+  } catch (e) {
+    if (!order.id || !axios.isAxiosError(e) || e.response?.status !== 404) throw e
+  }
+  const sub = await getSubscription()
+  return sub.hasAccess && sub.level === order.level ? sub : 'pending'
 }
-export function readReturnFilm(): string | null {
-  try { return sessionStorage.getItem(RETURN_KEY) } catch { return null }
+export type VideoLink = { url: string; expiresAt: number | null }
+export async function getVideoLink(id: string, signal?: AbortSignal): Promise<VideoLink> {
+  const { data } = await apiClient.get('/api/Video/GetTempUrl', { params: { id }, signal })
+  const raw = typeof data === 'string' ? data : data?.url ?? data?.videoUrl ?? data?.sasUrl ?? data?.link ?? data?.tempUrl
+  if (!raw || typeof raw !== 'string') throw new Error('Відео поки недоступне.')
+  const url = new URL(raw, location.origin)
+  if (url.protocol !== 'https:' && url.origin !== location.origin) throw new Error('Недійсна адреса відео.')
+  const end = Date.parse(data?.expiresAt ?? data?.expiration ?? data?.expiresOn ?? url.searchParams.get('se'))
+  const ttl = Number(data?.expiresInSeconds ?? data?.expiresIn)
+  const expiresAt = Number.isFinite(end) ? end : ttl > 0 ? Date.now() + ttl * 1000 : null
+  if (expiresAt && expiresAt <= Date.now()) throw new Error('Термін дії посилання минув.')
+  return { url: url.href, expiresAt }
 }

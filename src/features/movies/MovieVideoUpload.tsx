@@ -8,6 +8,7 @@ interface Props {
 
 export default function MovieVideoUpload({ movieId }: Props) {
   const [file, setFile] = useState<File | null>(null)
+  const [replace, setReplace] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -25,7 +26,7 @@ export default function MovieVideoUpload({ movieId }: Props) {
     setError('')
 
     try {
-      await apiClient.post('/api/Video/Create', data, {
+      await apiClient.request({ method: replace ? 'put' : 'post', url: replace ? '/api/Video/UpdateVideo' : '/api/Video/Create', data,
         params: { id: movieId },
         timeout: 0,
       })
@@ -74,6 +75,7 @@ export default function MovieVideoUpload({ movieId }: Props) {
         />
       </div>
 
+      <label><input type="checkbox" checked={replace} disabled={busy} onChange={e => setReplace(e.target.checked)} /> Замінити наявне відео</label>
       <button
         type="submit"
         className="movie-form-submit"

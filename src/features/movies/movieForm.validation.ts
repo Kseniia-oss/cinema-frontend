@@ -17,6 +17,7 @@ export function validateMovieForm(
     errors.title = 'Введи назву фільму.'
   }
 
+  if (values.title.trim().length > 250) errors.title = 'Назва має містити не більше ніж 250 символів.'
   const year = Number(values.year)
 
   if (!Number.isInteger(year) || year < 1888 || year > 2100) {
