@@ -6,8 +6,8 @@ export const LEVEL_FREE = 1, LEVEL_STANDARD = 2, LEVEL_PRO = 3
 export const LEVEL_NAMES: Record<number,string> = { 1: 'Free', 2: 'Standard', 3: 'Pro' }
 export const levelName = (level: number) => LEVEL_NAMES[level] ?? 'Невідомий тариф'
 export const PLAN_PRICE_LABELS: Record<number,string> = {
-  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '',
-  3: import.meta.env.VITE_PRICE_PRO?.trim() || '',
+  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '$10',
+  3: import.meta.env.VITE_PRICE_PRO?.trim() || '$15',
 }
 export type SubscriptionStatus = 'none' | 'active' | 'pending' | 'past_due' | 'canceled'
 export type HistoryItem = { date: string; action: string; result: string }

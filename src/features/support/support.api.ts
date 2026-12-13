@@ -37,11 +37,7 @@ export async function createTicket(subject: string, message: string) {
   if (!titleKey || !textKey || r.required.some(k => k !== titleKey && k !== textKey && k !== 'conversationType') || r.params.some(p=>p.required)) throw new Error('Форма звернення на сервері має інші обов’язкові поля.')
   unchanged(token)
   const body: Record<string, string | number> = { [titleKey]: subject, [textKey]: message }
-  if ('conversationType' in r.props) {
-    const type = import.meta.env.VITE_SUPPORT_TEXT_CONVERSATION_TYPE?.trim()
-    if ((!type && r.required.includes('conversationType')) || (type && !/^[012]$/.test(type))) throw new Error('Надсилання текстових звернень ще не налаштовано.')
-    if (type) body.conversationType = Number(type)
-  }
+  if ('conversationType' in r.props) body.conversationType = 0
   const { data, status } = await apiClient.post(r.path, body)
   const object = data && typeof data === 'object' ? data : null
   if (object?.error || object?.errors || object?.success === false || data === false) throw new Error('Сервер відхилив звернення.')

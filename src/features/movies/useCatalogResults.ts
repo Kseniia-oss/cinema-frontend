@@ -1,32 +1,35 @@
 import { useEffect, useState } from 'react'
 import { apiError } from '../../api/apiError'
-import { searchCatalog } from './catalogSearch.api'
-import type { ApiMovie } from './movies.api'
+import { searchCatalog, type CatalogResults, type CatalogSort } from './catalogSearch.api'
 
-type Result = { key: string; movies: ApiMovie[]; error: string }
+type Result = CatalogResults & { key: string; error: string }
+const empty: CatalogResults = { movies: [], total: 0, totalPages: 1, page: 1 }
 
-export function useCatalogResults(title: string, year: string, range: {from: number; to: number} | undefined, rating: number) {
+export function useCatalogResults(title: string, year: string, range: {from: number; to: number} | undefined,
+  minRating: number, sort: CatalogSort, page: number | null) {
   const [attempt, retry] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
   const query = title.trim()
-  const key = JSON.stringify([query, year, range, rating, attempt])
   const invalid = year !== '' && !/^[1-9]\d{3}$/.test(year)
+  const yearFrom = year ? Number(year) : range?.from || undefined
+  const yearTo = year ? Number(year) : range?.to
+  const key = JSON.stringify([query, yearFrom, yearTo, minRating, sort, page, attempt])
 
   useEffect(() => {
     if (invalid) return
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
-        const movies = await searchCatalog(query, year ? Number(year) : undefined, controller.signal, range, rating)
-        if (!controller.signal.aborted) setResult({ key, movies, error: '' })
+        const data = await searchCatalog({ title: query, yearFrom, yearTo, minRating, sort, page }, controller.signal)
+        if (!controller.signal.aborted) setResult({ key, ...data, error: '' })
       } catch (e) {
-        if (!controller.signal.aborted) setResult({ key, movies: [], error: apiError(e) })
+        if (!controller.signal.aborted) setResult({ key, ...empty, error: apiError(e) })
       }
     }, query || year ? 250 : 0)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [query, year, key, invalid, range, rating])
+  }, [query, year, yearFrom, yearTo, minRating, sort, page, key, invalid])
 
   const current = result?.key === key ? result : null
-  return { movies: current?.movies ?? [], isLoading: !invalid && !current,
+  return { ...(current ?? empty), isLoading: !invalid && !current,
     error: current?.error ?? '', invalidYear: invalid, retryLoading: () => retry(n => n + 1) }
 }

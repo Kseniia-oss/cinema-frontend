@@ -1,6 +1,25 @@
 import { apiClient } from '../../api/apiClient'
 import { parseFilm, type ApiMovie } from './movies.api'
 
+export type CatalogSort = 'popular' | 'new' | 'title' | 'year-asc'
+export const PAGE_SIZE = 16
+
+const sorting = {
+  popular: { SortBy: 3, Direction: 1 },
+  new: { SortBy: 2, Direction: 1 },
+  'year-asc': { SortBy: 2, Direction: 0 },
+  title: { SortBy: 0, Direction: 0 },
+} satisfies Record<CatalogSort, { SortBy: number; Direction: number }>
+
+interface SearchQuery {
+  title: string
+  yearFrom?: number
+  yearTo?: number
+  minRating: number
+  sort: CatalogSort
+  page: number | null
+}
+
 interface SearchResult {
   items: unknown[] | null
   totalCount: number
@@ -9,24 +28,48 @@ interface SearchResult {
   totalPages: number
 }
 
-export async function searchCatalog(title: string, year: number | undefined, signal: AbortSignal, range?: {from: number; to: number}, rating = 0): Promise<ApiMovie[]> {
+export interface CatalogResults {
+  movies: ApiMovie[]
+  total: number
+  page: number
+  totalPages: number
+}
+
+export async function searchCatalog(query: SearchQuery, signal: AbortSignal): Promise<CatalogResults> {
+  const allPages = query.page === null
+  const params = {
+    Title: query.title || undefined,
+    YearFrom: query.yearFrom,
+    YearTo: query.yearTo,
+    MinRating: query.minRating || undefined,
+    ...sorting[query.sort],
+    PageSize: allPages ? 100 : PAGE_SIZE,
+  }
   const films = new Map<string, ApiMovie>()
-  for (let page = 1; ; page++) {
+  let page = query.page ?? 1
+  while (true) {
     signal.throwIfAborted()
     const { data } = await apiClient.get<SearchResult>('/api/FilmSearch', {
-      params: { Title: title || undefined, YearFrom: year ?? (range?.from || undefined), YearTo: year ?? range?.to,
-        MinRating: rating || undefined, Page: page, PageSize: 24 },
-      signal,
+      params: { ...params, Page: page }, signal,
     })
-    if (!data || data.page !== page || !Number.isInteger(data.totalPages) || data.totalPages < 0 ||
+    if (!data || data.page !== page || !Number.isSafeInteger(data.totalPages) || data.totalPages < 0 ||
+        !Number.isSafeInteger(data.totalCount) || data.totalCount < 0 ||
         !(Array.isArray(data.items) || (data.items === null && data.totalCount === 0)))
       throw new Error('Сервер повернув невідомий формат результатів пошуку.')
+    const totalPages = Math.max(1, data.totalPages)
+    if (!allPages && page > totalPages && data.totalCount) {
+      page = totalPages
+      continue
+    }
     const before = films.size
     for (const row of data.items ?? []) {
       const film = parseFilm(row)
-      if (year === undefined || film.year === year) films.set(film.id, film)
+      films.set(film.id, film)
     }
-    if (page >= data.totalPages) return [...films.values()]
+    if (!allPages || page >= totalPages) {
+      return { movies: [...films.values()], total: data.totalCount, page: Math.min(page, totalPages), totalPages }
+    }
     if (before === films.size) throw new Error('Не вдалося отримати наступну сторінку результатів.')
+    page++
   }
 }
