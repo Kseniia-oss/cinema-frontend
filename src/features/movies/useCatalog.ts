@@ -1,10 +1,9 @@
 import { useMemo } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { useCatalogResults } from './useCatalogResults'
+import { PAGE_SIZE, type CatalogSort } from './catalogSearch.api'
 
-export type CatalogSort = 'popular' | 'new' | 'title' | 'year-asc'
-
-export const PAGE_SIZE = 16
+export type { CatalogSort } from './catalogSearch.api'
 
 export const YEAR_RANGES = [
   ...Array.from({ length: 18 }, (_, i) => {
@@ -42,44 +41,33 @@ export function useCatalog() {
   const yearId = params.get('year') ?? ''
   const minRating = Math.min(10, Math.max(0, Number(params.get('min')) || 0))
   const range = YEAR_RANGES.find(item => item.id === yearId)
-  const remote = useCatalogResults(query, exactYear, range, minRating)
-  const { movies } = remote
+  const level = ['1', '2', '3'].includes(params.get('level') ?? '') ? params.get('level')! : ''
+  const requestedPage = Math.min(2147483647, Math.max(1, Math.floor(Number(params.get('page')) || 1)))
+  const localFilters = Boolean(content || country || level || genre)
+  const remote = useCatalogResults(query, exactYear, range, minRating, sort, localFilters ? null : requestedPage)
+  const { movies, total, totalPages: serverPages, page: serverPage } = remote
   const genres = [...new Set([...genreNames.map(g => g.toLocaleLowerCase('uk')), genre,
     ...movies.flatMap(m => m.genres.map(g=>g.trim().toLocaleLowerCase('uk')))].filter(Boolean))]
-  const level = ['1', '2', '3'].includes(params.get('level') ?? '') ? params.get('level')! : ''
-  const requestedPage = Math.max(1, Math.floor(Number(params.get('page')) || 1))
-
   const result = useMemo(() => {
-
+    if (!localFilters) return { items: movies, total, totalPages: serverPages, page: serverPage }
     const filtered = movies.filter((movie) => {
       if (content && movie.contentType !== content) return false
       if (country && movie.country !== country) return false
       if (level && String(movie.subscriptionLevel) !== level) return false
       if (genre && !movie.genres.some(g => g.localeCompare(genre, 'uk', { sensitivity: 'base' }) === 0)) return false
-      if (range && (movie.year < range.from || movie.year > range.to)) return false
-      if (minRating > 0 && (movie.rating ?? 0) < minRating) return false
       return true
     })
 
-    const sorted = [...filtered].sort((a, b) => {
-      switch (sort) {
-        case 'new': return b.year - a.year
-        case 'year-asc': return a.year - b.year
-        case 'title': return a.title.localeCompare(b.title, 'uk-UA')
-        default: return (b.rating ?? 0) - (a.rating ?? 0)
-      }
-    })
-
-    const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
     const page = Math.min(requestedPage, totalPages)
 
     return {
-      total: sorted.length,
+      total: filtered.length,
       totalPages,
       page,
-      items: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+      items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     }
-  }, [movies, sort, level, content, country, genre, range, minRating, requestedPage])
+  }, [movies, total, serverPages, serverPage, localFilters, level, content, country, genre, requestedPage])
 
   function update(changes: Record<string, string | null>, keepPage = false) {
     const next = new URLSearchParams(window.location.search)

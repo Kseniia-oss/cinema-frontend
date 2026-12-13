@@ -12,9 +12,22 @@ async function request(path, params = {}) {
   if (path.startsWith('/api/')) assert.ok([origin, '*'].includes(r.headers.get('access-control-allow-origin')), path + ': CORS')
   return r.json()
 }
-const search = params => request('/api/FilmSearch', { ...params, Page: 1, PageSize: 24 })
+const search = params => request('/api/FilmSearch', { Page: 1, PageSize: 16, SortBy: 3, Direction: 1, ...params })
 const [contract, catalog] = await Promise.all([request('/swagger/v1/swagger.json'), search({})])
 assert.ok(Array.isArray(catalog.items) && catalog.page === 1)
+assert.equal(catalog.totalPages, Math.ceil(catalog.totalCount / 16))
+assert.ok(catalog.items.length <= 16)
+const [second, oldest, byTitle] = await Promise.all([
+  search({ Page: 2 }),
+  search({ SortBy: 2, Direction: 0 }),
+  search({ SortBy: 0, Direction: 0, MinRating: 1 }),
+])
+assert.equal(second.page, 2)
+assert.equal(second.items.length, Math.min(16, Math.max(0, second.totalCount - 16)))
+assert.ok(second.items.every(item => !catalog.items.some(other => other.id === item.id)))
+assert.ok(oldest.items.every((m, i, a) => !i || a[i-1].year <= m.year))
+assert.ok(byTitle.items.every(m => m.rating >= 1))
+console.log('OK: запит другої сторінки, сортування та фільтр рейтингу')
 console.log('Azure, кількість фільмів: ' + catalog.totalCount + '. CORS: ' + origin)
 const paths = Object.keys(contract.paths)
 const billing = paths.filter(p => /subscription|payment|stripe|checkout|billing/i.test(p))

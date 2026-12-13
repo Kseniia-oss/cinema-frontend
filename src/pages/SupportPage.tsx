@@ -165,7 +165,7 @@ function SupportForm({ loggedIn }: { loggedIn: boolean }) {
                     </span>
                   )}
                   {ticket.lastReply && <p className="support-reply">Відповідь: {ticket.lastReply}</p>}
-                  <TicketHistory key={revision} id={ticket.id} messages={ticket.messages} />
+                  <TicketHistory messages={ticket.messages} />
                 </div>
                 <span className={`support-status support-status--${ticket.status}`}>
                   {STATUS_LABELS[ticket.status]}

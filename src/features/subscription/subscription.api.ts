@@ -6,8 +6,8 @@ export const LEVEL_FREE = 1, LEVEL_STANDARD = 2, LEVEL_PRO = 3
 export const LEVEL_NAMES: Record<number,string> = { 1: 'Free', 2: 'Standard', 3: 'Pro' }
 export const levelName = (level: number) => LEVEL_NAMES[level] ?? 'Невідомий тариф'
 export const PLAN_PRICE_LABELS: Record<number,string> = {
-  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '',
-  3: import.meta.env.VITE_PRICE_PRO?.trim() || '',
+  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '$10',
+  3: import.meta.env.VITE_PRICE_PRO?.trim() || '$15',
 }
 export type SubscriptionStatus = 'none' | 'active' | 'pending' | 'past_due' | 'canceled'
 export type HistoryItem = { date: string; action: string; result: string }
@@ -18,8 +18,9 @@ export interface Subscription {
 export const NO_SUBSCRIPTION: Subscription = {
   level: 1, planName: 'Free', status: 'none', paidUntil: null, autoRenew: false, hasAccess: false, history: [],
 }
+const profilePath = '/api/Profile/GetProfile'
 const routes = {
-  current: import.meta.env.VITE_SUBSCRIPTION_PATH || '/api/Subscription/Get',
+  current: import.meta.env.VITE_SUBSCRIPTION_PATH?.trim() || profilePath,
   checkout: import.meta.env.VITE_CHECKOUT_PATH || '/api/Payments/createSession',
   portal: import.meta.env.VITE_PORTAL_PATH || '/api/Payments/createCustomerPortalSession',
   quote: import.meta.env.VITE_QUOTE_PATH || '/api/Payments/upgradePreview',
@@ -56,17 +57,19 @@ function history(items: unknown): HistoryItem[] {
   return Array.isArray(items) ? items.filter(i => i && typeof i.action === 'string' && typeof i.result === 'string' && Number.isFinite(Date.parse(i.date))) : []
 }
 export async function getSubscription(): Promise<Subscription> {
-  try {
-    const { data, status } = await apiClient.get(routes.current)
-    return status === 204 ? NO_SUBSCRIPTION : parseSubscription(data)
-  } catch (e) {
-    if (!axios.isAxiosError(e) || e.response?.status !== 404) throw e
-    const { data } = await apiClient.get('/api/Profile/GetProfile')
-    if (!data || !('subscription' in record(data) || 'subscriptionLevel' in record(data))) {
-      throw new Error('Сервіс підписок недоступний. Онови дані трохи пізніше.', { cause: e })
+  if (routes.current !== profilePath) {
+    try {
+      const { data, status } = await apiClient.get(routes.current)
+      return status === 204 ? NO_SUBSCRIPTION : parseSubscription(data)
+    } catch (e) {
+      if (!axios.isAxiosError(e) || e.response?.status !== 404) throw e
     }
-    return parseSubscription(data)
   }
+  const { data } = await apiClient.get(profilePath)
+  if (!('subscription' in record(data) || 'subscriptionLevel' in record(data))) {
+    throw new Error('Сервіс підписок недоступний. Онови дані трохи пізніше.')
+  }
+  return parseSubscription(data)
 }
 export function safeRedirectUrl(raw: unknown) {
   if (typeof raw !== 'string' || !raw.trim()) throw new Error('Сервер не повернув посилання на оплату.')

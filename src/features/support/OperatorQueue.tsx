@@ -16,7 +16,7 @@ function Reply({ ticket, refresh }: { ticket: SupportTicket; refresh: () => void
   }
   return <article className="support-form glass">
     <div className="support-list-head"><h2>{ticket.subject}</h2><span>{STATUS_LABELS[ticket.status]}</span></div>
-    <TicketHistory id={ticket.id} messages={ticket.messages} />
+    <TicketHistory messages={ticket.messages} />
     {ticket.status !== 'closed' && <>
       <label className="support-field">Відповідь оператора<textarea rows={3} maxLength={2000} disabled={busy} value={text} onChange={e => setText(e.target.value)} /></label>
       <div className="queue-actions"><button className="btn" disabled={busy || !text.trim()} onClick={() => send()}>{ticket.assigned ? 'Відповісти' : 'Прийняти й відповісти'}</button>
