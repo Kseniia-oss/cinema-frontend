@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { useAppSelector } from '../app/hooks'
+import { refreshPlanSession } from '../features/auth/auth.api'
+import { sessionStarted } from '../features/auth/authSlice'
+import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { checkPayment, readOrder } from '../features/subscription/subscription.api'
 import { formatDate } from '../features/subscription/useSubscription'
 import './SubscriptionPage.css'
@@ -23,6 +25,7 @@ export default function SubscriptionReturnPage() {
   return <Result key={location.key + session?.email} cancel={cancel} id={params.get('session_id') || ''} />
 }
 function Result({ id, cancel }: { id: string; cancel: boolean }) {
+  const dispatch = useAppDispatch()
   const [order] = useState(readOrder)
   const [phase, setPhase] = useState<keyof typeof copy>(cancel ? 'cancelled' : order && id ? 'pending' : 'missing')
   const [info, setInfo] = useState('')
@@ -37,6 +40,9 @@ function Result({ id, cancel }: { id: string; cancel: boolean }) {
         if (!active) return
         if (outcome === 'failed') setPhase('failed')
         else if (outcome !== 'pending') {
+          const updated = await refreshPlanSession()
+          dispatch(sessionStarted(updated))
+          if (!active) return
           setInfo(outcome.planName + (outcome.paidUntil ? ' · до ' + formatDate(outcome.paidUntil) : ''))
           setPhase('confirmed')
         } else if (++count >= 20) setPhase('timeout')
@@ -45,7 +51,7 @@ function Result({ id, cancel }: { id: string; cancel: boolean }) {
     }
     void poll()
     return () => { active = false; clearTimeout(timer) }
-  }, [order, cancel, id, round])
+  }, [order, cancel, id, round, dispatch])
   const film = order?.film && encodeURIComponent(order.film)
   return <section className="subscription-page"><div className="state-box subscription-result" role="status">
     {phase === 'pending' && <span className="subscription-spinner" />}

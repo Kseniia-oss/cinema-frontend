@@ -52,6 +52,14 @@ export function readSession(): AuthResponse | null {
   }
 }
 
+export function replaceSession(previous: AuthResponse, next: AuthResponse) {
+  if (previous.email !== next.email || readSession()?.refreshToken !== previous.refreshToken) {
+    throw new Error('Акаунт змінився.')
+  }
+  const storage = sessionStorage.getItem(SESSION_KEY) ? sessionStorage : localStorage
+  storage.setItem(SESSION_KEY, JSON.stringify(next))
+}
+
 export function saveSession(session: AuthResponse, remember = false): void {
   if (
     !isAuthResponse(session) ||

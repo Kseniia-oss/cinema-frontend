@@ -38,7 +38,7 @@ export default function ProfilePage() {
   }
 
   const hasPlan = subscription.hasAccess || ['pending','past_due'].includes(subscription.status)
-  const label = subscription.hasAccess && !subscription.autoRenew && subscription.status === 'active'
+  const label = subscription.hasAccess && subscription.autoRenew === false && subscription.status === 'active'
     ? STATUS_LABEL.canceled
     : subscription.status === 'canceled' ? 'Завершена' : STATUS_LABEL[subscription.status]
 
@@ -79,7 +79,7 @@ export default function ProfilePage() {
                 <dt>{subscription.autoRenew ? 'Наступне списання' : 'Доступ до'}</dt>
                 <dd>{formatDate(subscription.paidUntil)}</dd>
               </div>
-              <div><dt>Автопродовження</dt><dd>{hasPlan ? (subscription.autoRenew ? 'Увімкнено' : 'Вимкнено') : '—'}</dd></div>
+              <div><dt>Автопродовження</dt><dd>{hasPlan && subscription.autoRenew !== null ? (subscription.autoRenew ? 'Увімкнено' : 'Вимкнено') : '—'}</dd></div>
             </dl>
 
             {subscription.status === 'past_due' && (

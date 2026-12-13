@@ -42,5 +42,6 @@ export function useSubscription() {
 }
 
 export function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
+  const timeZone = iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined
+  return iso ? new Date(iso).toLocaleDateString('uk-UA', { timeZone, day: 'numeric', month: 'long', year: 'numeric' }) : '—'
 }
