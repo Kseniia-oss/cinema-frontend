@@ -1,128 +1,108 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { Link } from 'react-router'
 import axios from 'axios'
 import { useAppSelector } from '../../app/hooks'
+import { apiError } from '../../api/apiError'
+import { getVideoLink, levelName, type VideoLink } from '../subscription/subscription.api'
+
 import { progress, remember } from './watchProgress'
-import { getVideoLink, type VideoLink } from '../subscription/subscription.api'
 
-type Mode = 'idle' | 'loading' | 'ready' | 'failed'
+type Props = { movieId: string; level: number; autoOpen?: boolean }
+type State = 'idle' | 'loading' | 'login' | 'subscribe' | 'error' | VideoLink
 
-const EXPIRY_MARGIN_MS = 30_000
-
-function describeFailure(cause: unknown): { text: string; needsSubscription: boolean } {
-  if (axios.isAxiosError(cause)) {
-    const status = cause.response?.status
-    if (status === 404) return { text: 'Відео для цього фільму ще не додано.', needsSubscription: false }
-    if (status === 401) return { text: 'Щоб дивитися відео, потрібно увійти в акаунт.', needsSubscription: false }
-    if (status === 402 || status === 403) return { text: 'Для перегляду потрібна активна підписка.', needsSubscription: true }
-    if (!cause.response) return { text: 'Немає зв’язку із сервером. Перевір з’єднання й спробуй ще раз.', needsSubscription: false }
-  }
-  return { text: 'Не вдалося відкрити відео. Спробуй ще раз пізніше.', needsSubscription: false }
+export default function SecureMovieVideoPlayer(props: Props) {
+  const account = useAppSelector(s => s.auth.session?.email)
+  return <Player key={JSON.stringify([props.movieId, account, props.autoOpen, props.level])} {...props} account={account} />
 }
 
-export default function SecureMovieVideoPlayer({ movieId, autoOpen = false }: { movieId: string; autoOpen?: boolean }) {
-  const [mode, setMode] = useState<Mode>('idle')
-  const [message, setMessage] = useState('')
-  const [needsSubscription, setNeedsSubscription] = useState(false)
-  const [link, setLink] = useState<VideoLink>()
-  const video = useRef<HTMLVideoElement>(null)
-  const resumeAt = useRef<number | null>(null)
-  const requestId = useRef(0)
-
-  const account = useAppSelector(s => s.auth.session?.email)
+function Player({ movieId, level, autoOpen, account }: Props & { account?: string }) {
+  const paidGuest = level > 1 && !account
+  const [request, setRequest] = useState(autoOpen && !paidGuest ? 1 : 0)
+  const [state, setState] = useState<State>(paidGuest ? 'subscribe' : autoOpen ? 'loading' : 'idle')
+  const [error, setError] = useState('')
+  const [playing, setPlaying] = useState(false)
+  const current = useRef<HTMLVideoElement>(null)
+  const position = useRef<number | undefined>(undefined)
   const lastSave = useRef(0)
-
-  function mark(e: SyntheticEvent<HTMLVideoElement>) {
-    const v = e.currentTarget
-    if (e.type === 'timeupdate' && Date.now() - lastSave.current < 3000) return
-    lastSave.current = Date.now()
-    if (Number.isFinite(v.duration)) remember(movieId, v.currentTime, v.duration, account)
-  }
-
-  function resume(e: SyntheticEvent<HTMLVideoElement>) {
-    const v = e.currentTarget
-    // після оновлення посилання продовжуємо з тієї ж секунди
-    const saved = resumeAt.current ?? progress(account)[movieId]?.seconds
-    resumeAt.current = null
-    if (saved && Number.isFinite(v.duration) && saved < v.duration) v.currentTime = saved
-  }
-
-  const fetchLink = useCallback(async () => {
-    const id = ++requestId.current
-    setMode('loading')
-    setMessage('')
-    setNeedsSubscription(false)
-    try {
-      const next = await getVideoLink(movieId)
-      if (id !== requestId.current) return
-      setLink(next)
-      setMode('ready')
-    } catch (cause: unknown) {
-      if (id !== requestId.current) return
-      const failure = describeFailure(cause)
-      setMessage(failure.text)
-      setNeedsSubscription(failure.needsSubscription)
-      setMode('failed')
-    }
-  }, [movieId])
+  const retried = useRef(false)
+  const busy = useRef(false)
 
   useEffect(() => {
-    if (autoOpen) {
-      const timer = setTimeout(() => void fetchLink(), 0)
-      return () => clearTimeout(timer)
-    }
-  }, [autoOpen, fetchLink])
+    if (!request) return
+    const controller = new AbortController()
+    getVideoLink(movieId, controller.signal).then(stream => {
+      if (controller.signal.aborted) return
+      busy.current = false
+      setState(stream)
+    }).catch(reason => {
+      if (controller.signal.aborted) return
+      busy.current = false
+      const status = axios.isAxiosError(reason) ? reason.response?.status : undefined
+      if (status === 401) setState('login')
+      else if (level > 1 && (status === 402 || status === 403)) setState('subscribe')
+      else {
+        setError(status === 404 ? 'Відео ще не додано.' : apiError(reason))
+        setState('error')
+      }
+    })
+    return () => controller.abort()
+  }, [request, movieId, level])
 
-  useEffect(() => () => { requestId.current += 1 }, [])
+  function refresh() {
+    if (busy.current) return
+    busy.current = true
+    const video = current.current
+    if (video && video.currentTime > 0) position.current = video.currentTime
+    setPlaying(false)
+    setState('loading')
+    setRequest(n => n + 1)
+  }
+  useEffect(() => {
+    if (!playing || typeof state === 'string' || !state.expiresAt) return
+    const remaining = state.expiresAt - Date.now()
+    const timer = window.setTimeout(refresh, Math.min(2147483647, Math.max(0, remaining - Math.min(5000, remaining / 10))))
+    return () => clearTimeout(timer)
+  }, [playing, state])
 
-  /** Посилання майже прострочилось → беремо нове й не губимо позицію. */
-  function refreshKeepingPosition() {
-    resumeAt.current = video.current?.currentTime ?? null
-    void fetchLink()
+  function mark(event: SyntheticEvent<HTMLVideoElement>) {
+    const video = event.currentTarget
+    if (busy.current) return
+    if (event.type === 'timeupdate' && Date.now() - lastSave.current < 3000) return
+    lastSave.current = Date.now()
+    remember(movieId, video.currentTime, video.duration, account)
   }
 
-  function onPlay() {
-    if (link?.expiresAt && link.expiresAt - Date.now() < EXPIRY_MARGIN_MS) refreshKeepingPosition()
-  }
-
-  return (
-    <section aria-label="Перегляд фільму">
-      <h2>Перегляд фільму</h2>
-
-      {(mode === 'idle' || mode === 'failed') && (
-        <>
-          {mode === 'failed' && <p role="alert">{message}</p>}
-          {mode === 'failed' && needsSubscription && (
-            <p><Link to={`/subscription?film=${encodeURIComponent(movieId)}`} className="btn">Оформити підписку</Link></p>
-          )}
-          <button type="button" onClick={() => void fetchLink()}>
-            {mode === 'failed' ? 'Спробувати ще раз' : 'Відкрити плеєр'}
-          </button>
-        </>
-      )}
-
-      {mode === 'loading' && <p role="status">Готуємо відео…</p>}
-
-      {mode === 'ready' && link && (
-        <video
-          ref={video}
-          key={link.url}
-          src={link.url}
-          onLoadedMetadata={resume}
-          onTimeUpdate={mark}
-          onPause={mark}
-          onSeeked={mark}
-          onEnded={mark}
-          onPlay={onPlay}
-          controls
-          autoPlay
-          playsInline
-          preload="metadata"
-          style={{ width: '100%', maxWidth: 960, background: '#000' }}
-          onError={refreshKeepingPosition}
-        />
-      )}
-    </section>
-  )
+  return <section aria-label="Перегляд фільму">
+    <h2>Перегляд фільму</h2>
+    {(state === 'idle' || state === 'error') && <>
+      {state === 'error' && <p role="alert">{error}</p>}
+      <button className="btn" onClick={() => { retried.current = false; refresh() }}>{state === 'idle' ? 'Дивитися' : 'Спробувати ще раз'}</button>
+    </>}
+    {state === 'loading' && <p role="status">Відкриваємо відео…</p>}
+    {state === 'login' && <Link className="btn" to={'/login?next=' + encodeURIComponent('/movies/' + movieId + '?play=1')}>Увійти для перегляду</Link>}
+    {state === 'subscribe' && <>
+      <p>Потрібен тариф {levelName(level)}{level === 2 ? ' або Pro' : ''}.</p>
+      <Link className="btn" to={'/subscription?film=' + encodeURIComponent(movieId) + '&level=' + level}>Оформити підписку</Link>{' '}
+      {!account && <Link to={'/login?next=' + encodeURIComponent('/movies/' + movieId + '?play=1')}>Уже є підписка? Увійти</Link>}
+    </>}
+    {typeof state !== 'string' && <video ref={current} src={state.url} controls autoPlay playsInline preload="metadata"
+      style={{ width: '100%', maxWidth: 960, background: '#000' }}
+      onLoadedMetadata={e => {
+        const v = e.currentTarget
+        const saved = position.current ?? progress(account)[movieId]?.seconds
+        if (saved && saved < v.duration) v.currentTime = saved
+      }}
+      onPlay={() => { if (state.expiresAt && Date.now() >= state.expiresAt) refresh(); else setPlaying(true) }}
+      onPlaying={() => { if (autoOpen && request === 1) current.current?.scrollIntoView({ block: 'center' }) }}
+      onPause={e => { setPlaying(false); mark(e) }}
+      onSeeking={() => { if (state.expiresAt && Date.now() >= state.expiresAt) refresh() }}
+      onTimeUpdate={mark} onSeeked={mark} onEnded={e => { setPlaying(false); mark(e) }}
+      onError={() => {
+        if (busy.current) return
+        if (!retried.current) { retried.current = true; refresh(); return }
+        setError('Не вдалося відтворити відео.')
+        setState('error')
+      }}
+    />}
+  </section>
 }

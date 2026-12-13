@@ -1,23 +1,17 @@
 import axios from 'axios'
 import { readSession } from '../features/auth/auth.session'
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() ?? ''
+export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim() || 'https://cinemaproject-bcg8hrafhhcjbwad.norwayeast-01.azurewebsites.net').replace(/\/api\/?$/i, '') || '/'
 
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,
-  timeout: 15000,
+  timeout: 50000,
   headers: {
     Accept: 'application/json',
   },
 })
 
 apiClient.interceptors.request.use((config) => {
-  if (!apiBaseUrl) {
-    throw new Error(
-      'Адресу Backend API не налаштовано. Заповніть VITE_API_BASE_URL.',
-    )
-  }
-
   const target = new URL(apiClient.getUri(config), window.location.origin)
   const apiOrigin = new URL(apiBaseUrl, window.location.origin).origin
 

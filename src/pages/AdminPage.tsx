@@ -1,3 +1,4 @@
+import { levelName } from '../features/subscription/subscription.api'
 import MoviePoster from '../components/MoviePoster'
 import { Link } from 'react-router'
 import { useAdminMovies } from '../features/movies/useAdminMovies'
@@ -11,23 +12,12 @@ export default function AdminPage() {
 
   return (
     <div className="admin-page">
-      <header className="admin-heading">
-        <div>
-          <p className="admin-eyebrow">Керування контентом</p>
-          <h1>Адмінпанель</h1>
-        </div>
-        <div className="admin-heading-actions">
-          <Link to="/admin/movies/new" className="btn">Додати фільм</Link>
-          <Link to="/" className="btn btn--glass">На головну</Link>
-        </div>
-      </header>
-
       <div role="status" aria-live="polite">
         {notice && <p className="admin-notice">{notice}</p>}
       </div>
 
       <section className="admin-catalog glass" aria-labelledby="admin-catalog-title">
-        <h2 id="admin-catalog-title">Каталог фільмів</h2>
+        <h1 className="sr-only" id="admin-catalog-title">Каталог фільмів</h1>
 
         <div className="admin-filters">
           <div className="admin-field admin-field--wide">
@@ -35,6 +25,8 @@ export default function AdminPage() {
             <input id="admin-search" type="search" placeholder="Введіть назву фільму"
               value={catalog.query} onChange={(e) => catalog.setQuery(e.target.value)} />
           </div>
+          <details className="admin-advanced"><summary aria-label="Фільтри"><img src="/astera/filter.svg" alt="Фільтри"/></summary>
+          <div className="admin-year-fields">
           <div className="admin-field">
             <label htmlFor="admin-year-from">Рік від</label>
             <input id="admin-year-from" type="number" inputMode="numeric" min={1888} max={2100}
@@ -64,7 +56,8 @@ export default function AdminPage() {
               </div>
             </>
           )}
-          <div className="admin-field">
+          </div></details>
+          <div className="admin-field admin-sort-field">
             <label htmlFor="admin-sort">Сортування</label>
             <select id="admin-sort" value={catalog.sort}
               onChange={(e) => catalog.setSort(e.target.value as AdminSort)}>
@@ -73,9 +66,7 @@ export default function AdminPage() {
                 .map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
-          <button type="button" className="btn btn--glass" onClick={catalog.reset} disabled={!catalog.hasFilters}>
-            Скинути
-          </button>
+          <Link className="btn admin-add" to="/admin/movies/new">+ Додати</Link>
         </div>
 
         {isLoading ? (
@@ -98,7 +89,8 @@ export default function AdminPage() {
           </div>
         ) : (
           <>
-            <p className="admin-results" role="status">Знайдено: {catalog.total}</p>
+            <div className="admin-results"><span role="status">Знайдено: {catalog.total}</span>
+            {catalog.hasFilters&&<button className="btn btn--glass" onClick={catalog.reset}>Скинути фільтри</button>}</div>
 
             <ul className="admin-movie-list">
               {catalog.items.map((movie) => (
@@ -106,11 +98,12 @@ export default function AdminPage() {
                   <div className="admin-poster"><MoviePoster movieId={movie.id} title={movie.title} /></div>
                   <div className="admin-movie-heading">
                     <h3>{movie.title || 'Без назви'}</h3>
-                    <span className="admin-movie-id">{movie.genres.join(', ') || 'Жанр не вказано'}</span>
+                    <span className="admin-rating">★ {movie.rating?.toFixed(1) ?? '—'}</span>
+                    <span className="admin-movie-id">{movie.contentType} · {movie.genres.join(', ') || 'Жанр не вказано'}</span>
                   </div>
                   <dl className="admin-movie-details">
                     <div><dt>Рік</dt><dd>{movie.year || '—'}</dd></div>
-                    <div><dt>Рейтинг</dt><dd>{movie.rating?.toFixed(1) ?? '—'}</dd></div>
+                    <div><dt>Тариф</dt><dd>{levelName(movie.subscriptionLevel)}</dd></div>
                     {catalog.hasAddedDates && (
                       <div><dt>Додано</dt><dd>{movie.createdAt ? new Date(movie.createdAt).toLocaleDateString('uk-UA') : '—'}</dd></div>
                     )}

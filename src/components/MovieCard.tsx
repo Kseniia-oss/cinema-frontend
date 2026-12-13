@@ -7,7 +7,7 @@ import './MovieCard.css'
 
 export default function MovieCard({ movie }: { movie: ApiMovie }) {
   const title = movie.title.trim() || 'Без назви'
-  const rating = movie.rating?.toFixed(1)
+  const rating = movie.rating ? movie.rating.toFixed(1) : null
 
   return (
     <article className="movie-card">
@@ -16,7 +16,7 @@ export default function MovieCard({ movie }: { movie: ApiMovie }) {
         className="movie-card-link"
         aria-label={`Відкрити фільм «${title}»`}
       >
-        <MoviePoster movieId={movie.id} title={title} />
+        <MoviePoster key={movie.id} hasPoster={movie.hasPoster} movieId={movie.id} title={title} />
         <span className="movie-card-shade" aria-hidden="true" />
 
         {rating && (
@@ -25,12 +25,13 @@ export default function MovieCard({ movie }: { movie: ApiMovie }) {
           </span>
         )}
 
-        {movie.isPaid && <span className="movie-card-paid" aria-label={`Фільм за підпискою ${levelName(movie.subscriptionLevel)}`}>{levelName(movie.subscriptionLevel)}</span>}
-
         <span className="movie-card-info">
+          {movie.isPaid && <span className="movie-card-paid" aria-label={`Фільм за підпискою ${levelName(movie.subscriptionLevel)}`}>{levelName(movie.subscriptionLevel)}</span>}
+
+          {!movie.isPaid && movie.duration && <span className="movie-card-paid">{movie.duration}</span>}
           <span className="movie-card-title" title={title}>{title}</span>
           <span className="movie-card-year">
-            {movie.year > 0 ? movie.year : 'Рік не вказано'}
+            {[movie.genres[0],movie.year || ''].filter(Boolean).join(' · ')}
           </span>
         </span>
       </Link>

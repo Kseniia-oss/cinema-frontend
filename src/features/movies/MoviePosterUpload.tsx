@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { mediaUrl } from './mediaUrl'
 import axios from 'axios'
 import { apiClient } from '../../api/apiClient'
 import { apiError } from '../../api/apiError'
@@ -30,6 +31,12 @@ function PosterForm({ movieId }: { movieId: string }) {
 
     async function loadPoster() {
       try {
+        const url = await mediaUrl('Poster', movieId, controller.signal)
+        if (controller.signal.aborted) return
+        if (url) {
+          setPreview({ status: 'ready', url })
+          return
+        }
         const response = await apiClient.get<Blob>('/api/Poster/Get', {
           params: { id: movieId, ...(revision > 0 ? { v: revision } : {}) },
           responseType: 'blob',

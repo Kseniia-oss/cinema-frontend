@@ -1,3 +1,4 @@
+import { apiBaseUrl } from './apiClient'
 import configured from './contract-snapshot.json'
 
 type Schema = { $ref?: string; properties?: Record<string, Schema>; type?: string; required?: string[]; allOf?: Schema[] }
@@ -8,8 +9,7 @@ type Document = { paths: Record<string, Partial<Record<Verb, Operation>> & {para
 let snapshot: Promise<Document> | undefined
 async function document(): Promise<Document> {
   if (!snapshot) snapshot = (async () => {
-    const base = import.meta.env.VITE_API_BASE_URL?.trim()
-    if (!base) throw new Error('Не налаштовано адресу API.')
+    const base = apiBaseUrl
     const r = await fetch(new URL('/swagger/v1/swagger.json', new URL(base, window.location.origin)), { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(10000) })
     if (!r.ok) throw new Error('Опис доступних функцій сервера тимчасово недоступний.')
     const d = await r.json() as Document

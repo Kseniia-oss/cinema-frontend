@@ -1,6 +1,4 @@
-// @ts-nocheck
 
-// Property metadata is only used in Figma Design, so this is a no-op.
 function defineProperties(
   _component: unknown,
   _properties: unknown,
@@ -640,7 +638,6 @@ fn coverSphereScale(aspect: f32) -> f32 {
         { right: [1, 0, 0], up: [0, 1, 0] },
         { right: [-1, 0, 0], up: [0, 1, 0] },
     ];
-    // Six 112x112 cube-sphere faces: 76,614 vertices and 150,528 triangles.
     const resolution = 112;
     const verticesPerFace = (resolution + 1) * (resolution + 1);
     const vertexCount = faces.length * verticesPerFace;

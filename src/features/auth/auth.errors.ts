@@ -19,7 +19,7 @@ export function getAuthErrorMessage(error: unknown): string {
   }
 
   if (!error.response) {
-    return 'Не вдалося отримати відповідь сервера. Перевір з’єднання. Також причиною можуть бути налаштування CORS.'
+    return 'Не вдалося отримати відповідь сервера. Перевір з’єднання.'
   }
 
   const { status, data } = error.response
@@ -29,7 +29,7 @@ export function getAuthErrorMessage(error: unknown): string {
   }
 
   if (status === 401) {
-    return 'Не вдалося увійти. Перевір ім’я користувача, пошту та пароль.'
+    return 'Не вдалося увійти. Перевір пошту та пароль.'
   }
 
   if (status === 403) {

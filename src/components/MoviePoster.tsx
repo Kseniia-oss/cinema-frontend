@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import logo from '../assets/astera-logo.svg'
+import { mediaUrl } from '../features/movies/mediaUrl'
 import axios from 'axios'
 import { apiClient } from '../api/apiClient'
 
@@ -11,17 +13,25 @@ type PosterState =
 interface MoviePosterProps {
   movieId: string
   title?: string
+  hasPoster?: boolean
 }
 
-export default function MoviePoster({ movieId, title }: MoviePosterProps) {
+export default function MoviePoster({ movieId, title, hasPoster }: MoviePosterProps) {
   const [state, setState] = useState<PosterState>({ status: 'loading' })
 
   useEffect(() => {
+    if (hasPoster === false) return
     const controller = new AbortController()
     let objectUrl: string | undefined
 
     async function load() {
       try {
+        const url = await mediaUrl('Poster', movieId, controller.signal)
+        if (controller.signal.aborted) return
+        if (url) {
+          setState({ status: 'ready', src: url })
+          return
+        }
         const response = await apiClient.get<Blob>('/api/Poster/Get', {
           params: { id: movieId },
           responseType: 'blob',
@@ -51,9 +61,9 @@ export default function MoviePoster({ movieId, title }: MoviePosterProps) {
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [movieId])
+  }, [movieId, hasPoster])
 
-  if (state.status === 'ready') {
+  if (hasPoster !== false && state.status === 'ready') {
     return (
       <img
         className="poster-img"
@@ -64,20 +74,5 @@ export default function MoviePoster({ movieId, title }: MoviePosterProps) {
     )
   }
 
-  const label =
-    state.status === 'loading'
-      ? 'Завантажуємо постер…'
-      : state.status === 'empty'
-        ? 'Постера поки немає'
-        : 'Не вдалося завантажити постер'
-
-  return (
-    <div className="poster-fallback" role={state.status === 'error' ? 'alert' : undefined}>
-      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
-        <rect x="2" y="4" width="20" height="16" rx="3" />
-        <path d="m10 8 6 4-6 4V8Z" />
-      </svg>
-      <span>{label}</span>
-    </div>
-  )
+  return <div className="poster-fallback" aria-hidden="true"><img width="42%" src={logo} alt=""/></div>
 }

@@ -1,6 +1,6 @@
 import type { AuthResponse } from './auth.types'
 
-const SESSION_KEY = import.meta.env.MODE === 'week-preview' ? 'astera.week29.session' : import.meta.env.MODE === 'catalog-preview' ? 'astera.preview.session' : 'cinema.auth.session'
+const SESSION_KEY = 'cinema.auth.session'
 
 export function isAuthResponse(value: unknown): value is AuthResponse {
   if (typeof value !== 'object' || value === null) return false
@@ -23,6 +23,7 @@ export function isAuthResponse(value: unknown): value is AuthResponse {
 export function clearSession(): void {
   try {
     sessionStorage.removeItem(SESSION_KEY)
+    localStorage.removeItem(SESSION_KEY)
   } catch {
     return
   }
@@ -30,7 +31,7 @@ export function clearSession(): void {
 
 export function readSession(): AuthResponse | null {
   try {
-    const saved = sessionStorage.getItem(SESSION_KEY)
+    const saved = sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY)
 
     if (!saved) return null
 
@@ -51,7 +52,7 @@ export function readSession(): AuthResponse | null {
   }
 }
 
-export function saveSession(session: AuthResponse): void {
+export function saveSession(session: AuthResponse, remember = false): void {
   if (
     !isAuthResponse(session) ||
     Date.parse(session.expiration) <= Date.now()
@@ -60,7 +61,9 @@ export function saveSession(session: AuthResponse): void {
   }
 
   try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+    clearSession()
+    const storage = remember ? localStorage : sessionStorage
+    storage.setItem(SESSION_KEY, JSON.stringify(session))
   } catch {
     throw new Error(
       'Не вдалося зберегти сесію. Перевір налаштування сховища браузера.',

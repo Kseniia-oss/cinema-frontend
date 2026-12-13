@@ -1,24 +1,25 @@
 import { lazy, Suspense } from 'react'
 import { Link, Route, Routes } from 'react-router'
+import { PeoplePage, TogetherPage } from '../pages/DiscoverPages'
 import MainLayout from '../layouts/MainLayout'
 import HomePage from '../pages/HomePage'
 import LoginPage from '../pages/LoginPage'
 import RegisterPage from '../pages/RegisterPage'
-import ConfirmEmailPage from '../pages/ConfirmEmailPage'
-import ForgotPasswordPage from '../pages/ForgotPasswordPage'
-import ResetPasswordPage from '../pages/ResetPasswordPage'
 import MovieDetailsPage from '../pages/MovieDetailsPage'
 import CatalogPage from '../pages/CatalogPage'
-import AdminPage from '../pages/AdminPage'
 import FavoritesPage from '../pages/FavoritesPage'
-import SupportPage from '../pages/SupportPage'
-import SubscriptionPage from '../pages/SubscriptionPage'
-import SubscriptionReturnPage from '../pages/SubscriptionReturnPage'
-import ProfilePage from '../pages/ProfilePage'
 import RequireRole from '../features/auth/RequireRole'
 import { ROLE_ADMIN, ROLE_CONTENT_MANAGER } from '../features/auth/roles'
 import { useSessionExpiry } from '../features/auth/useSessionExpiry'
 
+const SupportPage = lazy(() => import('../pages/SupportPage'))
+const AdminPage = lazy(() => import('../pages/AdminPage'))
+const ProfilePage = lazy(() => import('../pages/ProfilePage'))
+const SubscriptionPage = lazy(() => import('../pages/SubscriptionPage'))
+const SubscriptionReturnPage = lazy(() => import('../pages/SubscriptionReturnPage'))
+const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'))
+const ConfirmEmailPage = lazy(() => import('../pages/ConfirmEmailPage'))
+const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'))
 const CreateMoviePage = lazy(() => import('../pages/CreateMoviePage'))
 const editor = <Suspense fallback={<p role="status">Завантажуємо редактор…</p>}><CreateMoviePage /></Suspense>
 
@@ -29,20 +30,26 @@ export default function AppRouter() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/confirm-email" element={<ConfirmEmailPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/confirm-email" element={<Suspense fallback={null}><ConfirmEmailPage /></Suspense>} />
+      <Route path="/forgot-password" element={<Suspense fallback={null}><ForgotPasswordPage /></Suspense>} />
+      <Route path="/reset-password" element={<Suspense fallback={null}><ResetPasswordPage /></Suspense>} />
 
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="movies/:id" element={<MovieDetailsPage />} />
         <Route path="favorites" element={<FavoritesPage />} />
-        <Route path="support" element={<SupportPage />} />
-        <Route path="subscription" element={<SubscriptionPage />} />
-        <Route path="subscription/success" element={<SubscriptionReturnPage />} />
-        <Route path="subscription/cancel" element={<SubscriptionReturnPage />} />
-        <Route path="profile" element={<ProfilePage />} />
+        <Route path="support" element={<Suspense fallback={null}><SupportPage /></Suspense>} />
+        <Route path="popular" element={<CatalogPage />} />
+        <Route path="new" element={<CatalogPage />} />
+        <Route path="recommendations" element={<FavoritesPage key="recommendations" recommended />} />
+        <Route path="actors/:person" element={<PeoplePage />} />
+        <Route path="actors" element={<PeoplePage />} />
+        <Route path="together" element={<TogetherPage />} />
+        <Route path="subscription" element={<Suspense fallback={null}><SubscriptionPage /></Suspense>} />
+        <Route path="subscription/success" element={<Suspense fallback={null}><SubscriptionReturnPage /></Suspense>} />
+        <Route path="subscription/cancel" element={<Suspense fallback={null}><SubscriptionReturnPage /></Suspense>} />
+        <Route path="profile" element={<Suspense fallback={null}><ProfilePage /></Suspense>} />
 
         <Route
           element={
@@ -52,7 +59,7 @@ export default function AppRouter() {
             />
           }
         >
-          <Route path="admin" element={<AdminPage />} />
+          <Route path="admin" element={<Suspense fallback={null}><AdminPage /></Suspense>} />
           <Route path="admin/movies/new" element={editor} />
           <Route path="admin/movies/:id/edit" element={editor} />
         </Route>

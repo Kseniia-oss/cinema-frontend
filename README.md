@@ -1,75 +1,22 @@
-# React + TypeScript + Vite
+# Astera
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Фронтенд React + Vite для [cinema-frontend-black.vercel.app](https://cinema-frontend-black.vercel.app). Збірка працює з [CinemaProject на Azure](https://cinemaproject-bcg8hrafhhcjbwad.norwayeast-01.azurewebsites.net/index.html). Окремий сервер на ноутбуці не потрібен.
 
-Currently, two official plugins are available:
+## Публікація
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+У Vercel: проєкт cinema-frontend, Production Branch — main, Root Directory — корінь репозиторію, Node.js 24, Build Command — npm run build, Output Directory — dist. Маршрути SPA обробляє vercel.json.
 
-## React Compiler
+Для Production значення VITE_API_BASE_URL можна залишити порожнім або вказати https://cinemaproject-bcg8hrafhhcjbwad.norwayeast-01.azurewebsites.net. Якщо змінили значення у Vercel, потрібна нова збірка. Не вказуйте адресу Swagger з /index.html. Домен Preview може мати інші дозволи CORS та Google, ніж Production.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+VITE_GOOGLE_CLIENT_ID — публічний ідентифікатор вебклієнта Google. Без змін використовується ідентифікатор із попередньої версії. Адреса https://cinema-frontend-black.vercel.app має бути дозволена для клієнта, а сервер має перевіряти його ID-токен. Секретні ключі Stripe та Google на фронтенд не передаються.
 
-## Expanding the ESLint configuration
+## Що перевіряти після публікації
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+1. Відкрити /catalog, ввести назву та рік з Azure, змінити рік і скинути фільтри. Жанри застосовуються до всіх отриманих результатів перед показом сторінки. Сервер поки не повертає окремого поля жанрів, тому збережено сумісність із префіксом «Жанри: ...» в описі.
+2. Додати фільм в обране, увійти, оновити сторінку. Видалити, вийти й увійти знову. Без входу обране зберігається у браузері. Прогрес перегляду зберігається для користувача на цьому пристрої.
+3. Перевірити доступ для Free, Standard і Pro. Плеєр отримує тимчасове посилання через /api/Video/GetTempUrl. Авторизацію перевіряє сервер.
+4. Після публікації платіжного API перевірити тестовий Checkout, скасування, доплату, профіль та портал. Параметри VITE_*_PATH в .env.example — очікувані маршрути, які треба звірити з бекендом. VITE_PRICE_STANDARD і VITE_PRICE_PRO — підписи ціни для інтерфейсу; саму суму рахує сервер.
+5. Перевірити створення звернення і відповідь оператора. VITE_SUPPORT_TEXT_CONVERSATION_TYPE задавати тільки після уточнення значення на сервері.
+6. Кнопки спільного перегляду працюють як запрошення за посиланням на фільм. Синхронізація кімнат потребує окремого API.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+Перевірки збірки: npm ci, npm run lint, npm run build. Команда npm run check:azure читає Swagger і відкриті дані Azure без запису, входу чи платежів.

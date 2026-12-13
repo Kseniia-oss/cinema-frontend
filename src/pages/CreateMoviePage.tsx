@@ -14,7 +14,7 @@ const fields = [
 
 export default function CreateMoviePage() {
   const { id: movieId } = useParams<{ id: string }>()
-  const { formik, isEditing, detail, submitError, accessSupported } = useCreateMovieForm()
+  const { formik, isEditing, detail, submitError } = useCreateMovieForm()
 
   if (detail.loading) {
     return <p role="status">Завантажуємо фільм…</p>
@@ -87,16 +87,11 @@ export default function CreateMoviePage() {
           <label htmlFor="movie-genre">Жанри</label>
           <input id="movie-genre" placeholder="Драма, пригоди" {...formik.getFieldProps('genre')} />
           <label htmlFor="movie-access">Доступ до перегляду</label>
-          <select id="movie-access" disabled={!accessSupported} {...formik.getFieldProps('access')}>
+          <select id="movie-access" {...formik.getFieldProps('access')}>
             <option value="1">Безкоштовний</option>
             <option value="2">Підписка Standard</option>
             <option value="3">Підписка Pro</option>
           </select>
-          {accessSupported === false && (
-            <p className="movie-form-error" role="status">
-              Сервер поки не приймає це поле (його немає в FilmDto), тому зберегти тип доступу не вийде.
-            </p>
-          )}
           <label htmlFor="movie-description">Опис</label>
           <textarea
             id="movie-description"
@@ -126,8 +121,10 @@ export default function CreateMoviePage() {
         <>
           <MoviePosterUpload key={`poster-${movieId}`} movieId={movieId} />
           <MovieVideoUpload key={`video-${movieId}`} movieId={movieId} />
-          <CastEditor key={movieId} movieId={movieId} />
-          <MovieTrailers movieId={movieId} editable />
+          {<>
+            <CastEditor key={movieId} movieId={movieId} />
+            <MovieTrailers movieId={movieId} editable />
+          </>}
         </>
       )}
     </div>

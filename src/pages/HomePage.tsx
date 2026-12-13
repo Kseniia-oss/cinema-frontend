@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useAppSelector } from '../app/hooks'
 import { progress } from '../features/movies/watchProgress'
 import HomeCast from '../features/movies/HomeCast'
@@ -54,15 +54,25 @@ export default function HomePage() {
   return (
     <div className="home-page">
 
-      <HeroCarousel movies={byRating.slice(0, 5)} />
+      <HeroCarousel movies={byRating} />
+      <section className="room-preview">
+        <img src="/astera/group.png" alt="" />
+        <div><h2>Дивитися разом</h2>
+          <div><Link to="/together" className="btn">Створити</Link><Link className="btn btn--glass" to="/together?join=1">Приєднатися</Link></div>
+        </div>
+      </section>
 
       <MovieRail id="continue" title="Продовжити перегляд" movies={continued.slice(0,12)} />
-      <MovieRail id="recommended" title="Рекомендовано для вас" movies={byRating.length > 12 ? byRating.slice(8,20) : byRating.slice(0,8)} />
-
-      <MovieRail id="popular" title="Популярне" movies={byRating.slice(0, 12)} />
+      <MovieRail id="recommended" title="Рекомендовано для вас" movies={byRating.slice(0,12)} />
 
       <HomeCast movies={movies} />
-      <MovieRail id="new" title="Новинки" movies={byYear.slice(0, 12)} />
+      {movies.length > 1 && <MovieRail id="popular"  title="Популярне" movies={byRating.slice(0, 12)} />}
+
+      <section className="promo promo-pro">
+        <span>Premium</span><h2>Більше можливостей для перегляду</h2><p>Дивіться без реклами, отримуйте доступ до ексклюзивного контенту та насолоджуйтеся кіно у найкращій якості.</p>
+        <Link className="btn" to="/subscription">Обрати тариф</Link>
+      </section>
+      {movies.length > 1 && <MovieRail id="new"  title="Новинки" movies={byYear.slice(0, 12)} />}
     </div>
   )
 }

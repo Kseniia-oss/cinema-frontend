@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiClient } from '../../api/apiClient'
+import { mediaUrl } from './mediaUrl'
 import { apiError } from '../../api/apiError'
 
 type Trailer = {
@@ -83,6 +84,14 @@ function TrailerItem({
     setNotice('Завантажуємо трейлер…')
 
     try {
+      const link = await mediaUrl('Trailer', trailer.id, controller.signal)
+      if (controller.signal.aborted) return
+      if (link) {
+        clearVideo()
+        setVideoUrl(link)
+        setNotice('')
+        return
+      }
       const { data } = await apiClient.get<Blob>('/api/Trailer/GetFile', {
         params: { trailerId: trailer.id },
         responseType: 'blob',
@@ -285,6 +294,7 @@ function TrailerSection({ movieId, editable = false }: Props) {
     }
   }
 
+  if (!editable && !loading && !listError && !trailers.length) return null
   return (
     <section aria-label="Трейлери фільму">
       <h2>Трейлери фільму</h2>

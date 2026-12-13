@@ -2,48 +2,62 @@ import { useAppDispatch } from '../app/hooks'
 import { refreshAccountFavorites } from '../features/favorites/favoritesSlice'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import Pagination from '../components/Pagination'
 import FavoriteButton from '../components/FavoriteButton'
 import MovieCard from '../components/MovieCard'
 import { useFavorites } from '../features/favorites/useFavorites'
 import { useHomeMovies } from '../features/movies/useHomeMovies'
+import { Types } from './CatalogPage'
 import './CatalogPage.css'
 import './FavoritesPage.css'
 
-export default function FavoritesPage() {
+export default function FavoritesPage({recommended=false}:{recommended?:boolean}) {
   const dispatch = useAppDispatch()
   const { ids, ready, loggedIn, error: accountError } = useFavorites()
   const { movies, isLoading, error, retryLoading } = useHomeMovies()
 
   const [query, search] = useState('')
+  const [content,setContent] = useState('')
+  const [sort,setSort]=useState('')
   const byId = new Map(movies.map((movie) => [movie.id, movie]))
-  const available = ids.flatMap((id) => {
+  const [requested,pageTo] = useState(1)
+  const saved = new Set(ids)
+  const genres = new Set(movies.filter(m=>saved.has(m.id)).flatMap(m=>m.genres.map(g=>g.toLowerCase())))
+  const source = recommended ? movies.map(m=>m.id) : ids
+  const available = source.flatMap((id) => {
     const movie = byId.get(id)
-    return movie && movie.title.toLocaleLowerCase('uk').includes(query.trim().toLocaleLowerCase('uk')) ? [movie] : []
+    return movie && (!content || content===movie.contentType) && movie.title.toLocaleLowerCase('uk').includes(query.trim().toLocaleLowerCase('uk')) ? [movie] : []
   })
 
+  if (recommended && !sort) {
+    const score = (m:typeof movies[number])=> m.genres.filter(g=>genres.has(g.toLowerCase())).length*12+(m.rating??0)-(saved.has(m.id)?100:0)
+    available.sort((a,b)=>score(b)-score(a))
+  }
+  const pageSize=recommended?24:12
+  const totalPages=Math.ceil(available.length/pageSize)
+  const page=Math.min(requested,totalPages||1)
+  if (sort==='rating') available.sort((a,b)=>(b.rating??0)-(a.rating??0))
+  if (sort==='year') available.sort((a,b)=>b.year-a.year)
+  if (sort==='title') available.sort((a,b)=>a.title.localeCompare(b.title,'uk'))
   const missing = isLoading || error ? [] : ids.filter((id) => !byId.has(id))
 
   return (
     <div className="catalog-page">
-      <h1 className="catalog-title">Обране</h1>
+      <h1 className="catalog-title">{recommended?'Рекомендації':'Обране'}</h1>
+      {recommended && <p className="recommend-caption">Персональна добірка фільмів і серіалів відповідно до ваших уподобань</p>}
 
-      {!loggedIn && ids.length > 0 && (
-        <p className="favorites-hint">
-          Обране зберігається на цьому пристрої. <Link to="/login">Увійди</Link>, щоб додати його до акаунта.
-        </p>
-      )}
 
-      {loggedIn && !ready && accountError ? (
+      {!recommended && loggedIn && !ready && accountError ? (
         <div className="state-box"><p role="alert">{accountError}</p><button className="btn" onClick={() => void dispatch(refreshAccountFavorites())}>Спробувати ще раз</button></div>
-      ) : isLoading || !ready ? (
-        <div className="state-box" role="status"><p>Завантажуємо обране…</p></div>
+      ) : isLoading || (!recommended && !ready) ? (
+        <div className="state-box" role="status"><p>Завантажуємо…</p></div>
       ) : error ? (
         <div className="state-box">
           <h3>Не вдалося завантажити фільми</h3>
           <p role="alert">{error}</p>
           <button type="button" className="btn" onClick={retryLoading}>Спробувати ще раз</button>
         </div>
-      ) : ids.length === 0 ? (
+      ) : !recommended && ids.length === 0 ? (
         <div className="state-box" role="status">
           <h3>Тут поки порожньо</h3>
           <p>Натисни на серце на постері, щоб зберегти фільм.</p>
@@ -51,13 +65,17 @@ export default function FavoritesPage() {
         </div>
       ) : (
         <>
-          <label className="catalog-search"><input type="search" value={query} aria-label="Пошук в обраному" placeholder="Пошук в обраному" onChange={e => search(e.target.value)} /></label>
-          {query && !available.length && <p role="status">В обраному нічого не знайдено.</p>}
+          <div className="catalog-toolbar favorites-tools"><Types value={content} onChange={t=>{pageTo(1);setContent(t)}}/>{!recommended && <label className="catalog-search"><img width="18" src="/astera/search.svg" alt=""/><input type="search" value={query} aria-label="Пошук в обраному" placeholder="Пошук в обраному" onChange={e => {pageTo(1);search(e.target.value)}} /></label>}
+            <select className="catalog-sort" value={sort} aria-label="Сортування" onChange={e=>{pageTo(1);setSort(e.target.value)}}>
+              <option value="">{recommended?'Для тебе':'За додаванням'}</option><option value="rating">За популярністю</option><option value="year">За роком</option><option value="title">За назвою</option>
+            </select></div>
+          {(query||content) && !available.length && <p role="status">Нічого не знайдено.</p>}
           <div className="catalog-grid">
-            {available.map((movie) => <MovieCard key={movie.id} movie={movie} />)}
+            {available.slice((page-1)*pageSize,page*pageSize).map((movie) => <MovieCard key={movie.id} movie={movie} />)}
           </div>
 
-          {missing.length > 0 && (
+          <Pagination page={page} totalPages={totalPages} setPage={n=>{pageTo(n);window.scrollTo(0,0)}}/>
+          {!recommended && missing.length > 0 && (
             <section className="favorites-missing glass" aria-label="Недоступні фільми">
               <h2>Недоступні фільми</h2>
               <p>Цих фільмів уже немає в каталозі. Можна прибрати їх з обраного.</p>

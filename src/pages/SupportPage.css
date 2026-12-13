@@ -25,3 +25,9 @@
 .support-history{margin-top:10px}
 .support-history .btn{min-height:34px;padding:6px 12px;font-size:12px}
 .support-history ol{padding:0;list-style:none}.support-history ol li{display:grid;gap:4px;margin:8px 0}.support-history time{font-size:12px;opacity:.75}.support-history p{overflow-wrap:anywhere}
+.support-list-head,.queue-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+.support-list li > div{flex:1}
+.support-history ol{display:grid;gap:12px}
+.support-history ol li{padding:12px;background:#ffffff0c;border-radius:12px}
+.support-history p,.support-form h2{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:640px){.support-list,.support-form{padding:16px}.support-list ul>li{flex-direction:column-reverse}.support-list li>div{width:100%}.support-list-head h1{font-size:24px}}

@@ -4,7 +4,7 @@ import { readSession } from '../auth/auth.session'
 
 const roots = ['Ticket','Support','SupportTickets','SupportTicket','Tickets']
 export type TicketStatus = 'open' | 'answered' | 'closed' | 'unknown'
-export interface SupportTicket { id: string; subject: string; status: TicketStatus; createdAt: string | null; lastReply: string | null }
+export interface SupportTicket { id: string; subject: string; status: TicketStatus; createdAt: string | null; lastReply: string | null; messages?: TicketMessage[]; assigned: boolean }
 export const STATUS_LABELS: Record<TicketStatus, string> = { open: 'Відкрито', answered: 'Є відповідь', closed: 'Закрито', unknown: 'Статус не вказано' }
 const str = (v: unknown) => typeof v === 'string' ? v.trim() : ''
 function readStatus(v: unknown): TicketStatus {
@@ -19,9 +19,11 @@ function ticket(raw: unknown): SupportTicket {
   const r = raw as Record<string, unknown>, id = r.id ?? r.ticketId
   if ((typeof id !== 'string' && typeof id !== 'number') || !String(id).trim()) throw new Error('У зверненні відсутній ID.')
   const date = str(r.createdAt ?? r.createdDate)
+  const messages = Array.isArray(r.messages) && r.messages.length ? r.messages.map(message) : undefined
   const replies = Array.isArray(r.messages) ? r.messages.filter(m => m && (m.isOperator === true || ['operator','support','agent'].includes(str(m.senderRole).toLowerCase()))) : []
   const latest = replies.at(-1)
-  return { id: String(id), subject: str(r.subject ?? r.topic ?? r.title) || 'Без теми', status: readStatus(r.status),
+  return { id: String(id), subject: str(r.subject ?? r.topic ?? r.title) || 'Без теми', messages, assigned: Boolean(r.operatorId ?? r.assignedTo ?? r.acceptedAt ?? latest),
+    status: r.closedAt || r.isClosed === true || readStatus(r.status) === 'closed' ? 'closed' : latest || r.lastReply ? 'answered' : readStatus(r.status),
     createdAt: date && Number.isFinite(Date.parse(date)) ? date : null,
     lastReply: str(r.lastReply ?? r.answer ?? r.response) || str(latest?.text ?? latest?.message ?? latest?.content) || null }
 }
@@ -37,8 +39,8 @@ export async function createTicket(subject: string, message: string) {
   const body: Record<string, string | number> = { [titleKey]: subject, [textKey]: message }
   if ('conversationType' in r.props) {
     const type = import.meta.env.VITE_SUPPORT_TEXT_CONVERSATION_TYPE?.trim()
-    if (!type || !/^[012]$/.test(type)) throw new Error('Надсилання текстових звернень ще не налаштовано.')
-    body.conversationType = Number(type)
+    if ((!type && r.required.includes('conversationType')) || (type && !/^[012]$/.test(type))) throw new Error('Надсилання текстових звернень ще не налаштовано.')
+    if (type) body.conversationType = Number(type)
   }
   const { data, status } = await apiClient.post(r.path, body)
   const object = data && typeof data === 'object' ? data : null
@@ -70,12 +72,26 @@ export async function getTicketMessages(id: string): Promise<TicketMessage[]> {
   const { data } = await apiClient.get(path, { params: key.in === 'query' ? { [key.name]: id } : undefined })
   const messages: unknown = Array.isArray(data) ? data : data?.messages
   if (!Array.isArray(messages)) throw new Error('Сервер не повернув історію повідомлень.')
-  return messages.map(m => {
+  return messages.map(message)
+}
+function message(m: Record<string, unknown>): TicketMessage {
     const text = str(m?.message ?? m?.text ?? m?.content)
     if (!text) throw new Error('Не вдалося прочитати повідомлення.')
     const author = m?.isOperator === true || ['operator', 'support', 'agent'].includes(str(m.senderRole).toLowerCase())
       ? 'Підтримка' : str(m.senderName ?? m.authorName) || 'Повідомлення'
-    const date = str(m.createdAt)
+    const date = str(m.createdAt ?? m.sentAt)
     return { text, author, date: date && Number.isFinite(Date.parse(date)) ? date : null }
-  })
+}
+
+
+export async function getQueue() {
+  const { data } = await apiClient.get('/api/Ticket/GetOpenedTickets')
+  const list = Array.isArray(data) ? data : data?.items ?? data?.tickets
+  if (!Array.isArray(list)) throw new Error('Не вдалося прочитати чергу звернень.')
+  return list.map(ticket) as SupportTicket[]
+}
+export async function answerTicket(item: SupportTicket, content: string, close = false) {
+  const action = close ? 'CloseTicket' : item.assigned ? 'Responce' : 'AcceptTicket'
+  const { data } = await apiClient.post('/api/Ticket/' + action + '/' + encodeURIComponent(item.id), close ? null : { content })
+  if (data === false || data?.success === false) throw new Error('Зміну не підтверджено.')
 }

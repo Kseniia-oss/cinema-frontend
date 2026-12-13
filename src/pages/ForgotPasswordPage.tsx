@@ -59,12 +59,12 @@ export default function ForgotPasswordPage() {
     <AuthLayout
       footer={
         <>
-          <span>Маєте акаунт?</span>
-          <Link to="/login">Увійти</Link>
+          <span className="auth-desktop">Маєте акаунт?</span><span className="auth-mobile">Згадали пароль?</span>
+          <Link to="/login"><span className="auth-desktop">Увійти</span><span className="auth-mobile">Повернутися</span></Link>
         </>
       }
     >
-      <h1 className="auth-title">Відновлення паролю</h1>
+      <h1 className="auth-title"><span className="auth-desktop">Відновлення паролю</span><span className="auth-mobile">Відновлення пароля</span></h1>
 
       <p className="auth-subtitle">
         Вкажіть email — ми надішлемо інструкцію для відновлення доступу.
@@ -96,12 +96,7 @@ export default function ForgotPasswordPage() {
         </button>
       </form>
 
-      <Link
-        to="/reset-password"
-        className="auth-link auth-notice"
-      >
-        У мене вже є код із листа
-      </Link>
+
 
       {status}
     </AuthLayout>

@@ -1,3 +1,4 @@
+import { loginDestination } from './loginDestination'
 import { useState } from 'react'
 import { useFormik } from 'formik'
 import { useNavigate } from 'react-router'
@@ -18,7 +19,6 @@ export function useLoginForm() {
 
   const formik = useFormik<LoginFormValues>({
     initialValues: {
-      userName: '',
       email: '',
       password: '',
       rememberMe: false,
@@ -31,16 +31,17 @@ export function useLoginForm() {
 
       try {
         const session = await loginUser({
-          userName: values.userName.trim(),
+          userName: values.email.trim(),
+          rememberMe: values.rememberMe,
           email: values.email.trim(),
           password: values.password,
         })
 
-        saveSession(session)
+        saveSession(session, values.rememberMe)
         dispatch(sessionStarted(session))
 
         helpers.resetForm()
-        navigate('/', { replace: true })
+        navigate(loginDestination(), { replace: true })
       } catch (error: unknown) {
         setNotice(getAuthErrorMessage(error))
       }

@@ -124,13 +124,7 @@ export default function RegisterPage() {
       </div>
 
       <div className="auth-alternatives">
-        {formik.values.acceptTerms ? (
-          !formik.isSubmitting && <GoogleAuthButton />
-        ) : (
-          <p className="auth-notice">
-            Щоб зареєструватися через Google, прийми умови користування.
-          </p>
-        )}
+        <GoogleAuthButton register disabled={!formik.values.acceptTerms || formik.isSubmitting} />
       </div>
     </AuthLayout>
   )
