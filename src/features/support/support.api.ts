@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { apiClient } from '../../api/apiClient'
 import { candidates, published } from '../../api/publishedRoutes'
 import { readSession } from '../auth/auth.session'
@@ -60,8 +61,15 @@ export async function getMyTickets(): Promise<SupportTicket[]> {
   const r = await published('get', candidates(roots, ['GetTicketByUserId','GetMy','GetMyTickets','GetMine','MyTickets','My','Mine','me']), 'Отримання власних звернень')
   if (r.params.some(p => p.required)) throw new Error('Формат списку звернень відрізняється.')
   unchanged(token)
-  const { data, status } = await apiClient.get(r.path)
+  const { data, status } = await apiClient.get(r.path).catch((error: unknown) => {
+    if (r.path !== '/api/Ticket/GetTicketByUserId' || !isAxiosError(error) || error.response?.status !== 404) throw error
+    const body = error.response.data
+    const reason = typeof body === 'string' ? body : body?.message ?? body?.title
+    if (body == null || body === '' || str(reason).toLowerCase() === 'not found') return error.response
+    throw error
+  })
   unchanged(token)
+  if (status === 404) return []
   if (status === 204 || data == null || data === '') return []
   const list = Array.isArray(data) ? data : data.items ?? data.tickets
   if (Array.isArray(list)) return list.map(item => ticket(item))
