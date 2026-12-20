@@ -18,6 +18,8 @@ export function useCreateMovieForm() {
   const formik = useFormik<MovieFormValues>({
     initialValues: {
       title: detail.movie?.title ?? '',
+      country: detail.movie?.country ?? '',
+      rating: detail.movie?.rating ?? 0,
       genre: detail.movie?.genres.join(', ') ?? '',
       description: detail.movie?.description ?? '',
       year: detail.movie?.year || '',
@@ -34,9 +36,12 @@ export function useCreateMovieForm() {
 
       const input = {
         title: values.title.trim(),
-        description: [values.genre.trim() ? 'Жанр: ' + values.genre.trim().replace(/[.]+$/, '') + '.' : '', values.description.trim()].filter(Boolean).join(' '),
+        description: values.description.trim(),
+        genre: values.genre.trim(),
+        country: values.country.trim(),
+        rating: Number(values.rating),
         year: Number(values.year),
-        requiredSubscription: Number(values.access),
+        requiredSubscription: values.access === '0' ? undefined : Number(values.access),
       }
 
       try {

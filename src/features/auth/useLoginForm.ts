@@ -31,9 +31,8 @@ export function useLoginForm() {
 
       try {
         const session = await loginUser({
-          userName: values.email.trim(),
+          emailOrUserName: values.email.trim(),
           rememberMe: values.rememberMe,
-          email: values.email.trim(),
           password: values.password,
         })
 

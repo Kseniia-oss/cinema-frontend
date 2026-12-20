@@ -1,5 +1,5 @@
 const key = (account: string | undefined) => 'astera.watch.v1:' + (account?.toLowerCase() || 'guest')
-type Position = { seconds: number; updated: number }
+export type Position = { seconds: number; duration?: number; updated: number }
 export function progress(account?: string): Record<string, Position> {
   try {
     const rows = JSON.parse(localStorage.getItem(key(account)) ?? '{}')
@@ -14,6 +14,6 @@ export function remember(movieId: string, seconds: number, duration: number, acc
   if (!Number.isFinite(duration) || !Number.isFinite(seconds) || duration <= 0 || seconds < 0) return
   const rows = progress(account)
   if (seconds >= duration - Math.min(3, duration * 0.03) || seconds < 1) delete rows[movieId]
-  else rows[movieId] = { seconds, updated: Date.now() }
+  else rows[movieId] = { seconds, duration, updated: Date.now() }
   try { localStorage.setItem(key(account), JSON.stringify(Object.fromEntries(Object.entries(rows).sort((a,b) => b[1].updated - a[1].updated).slice(0,60)))) } catch { return }
 }

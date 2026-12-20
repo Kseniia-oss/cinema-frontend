@@ -8,7 +8,7 @@ export function useSubscription() {
   const email = session?.email
   const [state, setState] = useState<{ key: string; subscription?: Subscription; error?: string }>()
   const [attempt, setAttempt] = useState(0)
-  const key = email ? `${email}:${attempt}` : ''
+  const key = email ? `${email}:${attempt}:${session?.accessToken}` : ''
 
   useEffect(() => {
     if (!key) return
@@ -32,10 +32,11 @@ export function useSubscription() {
     loading: Boolean(key && !current),
     subscription: session ? current?.subscription ?? NO_SUBSCRIPTION : NO_SUBSCRIPTION,
     error: current?.error,
-    canWatch: (filmLevel: number) => {
+    canWatch: (filmLevel: number, planId?: string) => {
       const sub = current?.subscription
       if (!session || !sub?.hasAccess) return false
-      return sub.level !== null && sub.level >= filmLevel
+      if (planId && sub.planId === planId) return true
+      return filmLevel > 0 && sub.level !== null && sub.level >= filmLevel
     },
     reload,
   }

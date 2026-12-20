@@ -1,10 +1,12 @@
 import { apiClient } from '../../api/apiClient'
 import { parseFilm, type ApiMovie } from './movies.api'
 
-export type CatalogSort = 'popular' | 'new' | 'title' | 'year-asc'
+export type CatalogSort = 'popular' | 'new' | 'title' | 'year-asc' | 'genre' | 'country'
 export const PAGE_SIZE = 16
 
 const sorting = {
+  genre: { SortBy: 4, Direction: 0 },
+  country: { SortBy: 5, Direction: 0 },
   popular: { SortBy: 3, Direction: 1 },
   new: { SortBy: 2, Direction: 1 },
   'year-asc': { SortBy: 2, Direction: 0 },
@@ -13,6 +15,7 @@ const sorting = {
 
 interface SearchQuery {
   title: string
+  country?: string
   yearFrom?: number
   yearTo?: number
   minRating: number
@@ -39,6 +42,7 @@ export async function searchCatalog(query: SearchQuery, signal: AbortSignal): Pr
   const allPages = query.page === null
   const params = {
     Title: query.title || undefined,
+    Country: query.country || undefined,
     YearFrom: query.yearFrom,
     YearTo: query.yearTo,
     MinRating: query.minRating || undefined,

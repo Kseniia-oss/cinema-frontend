@@ -68,7 +68,8 @@ export async function createTicket(subject: string, message: string, live: boole
 }
 export async function getMyTickets(signal: AbortSignal): Promise<SupportTicket[]> {
   const token = readSession()?.accessToken
-  const r = await published('get', candidates(roots, ['GetTicketByUserId','GetMy','GetMyTickets','GetMine','MyTickets','My','Mine','me']), 'Отримання власних звернень')
+  const historyPath = import.meta.env.VITE_TICKET_HISTORY_PATH?.trim()
+  const r = historyPath ? { path: historyPath, params: [] } : await published('get', candidates(roots, ['GetTicketByUserId','GetMy','GetMyTickets','GetMine','MyTickets','My','Mine','me']), 'Отримання власних звернень')
   if (r.params.some(p => p.required)) throw new Error('Формат списку звернень відрізняється.')
   unchanged(token)
   const { data, status } = await apiClient.get(r.path, { signal }).catch((error: unknown) => {

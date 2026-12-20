@@ -19,7 +19,7 @@ export function TogetherPage() {
   const [id,pick]=useState('')
   const [value,setValue]=useState('')
   const [notice,show]=useState('')
-  const film=id||movies[0]?.id
+  const film=id||movies.find(m=>m.id===params.get('film'))?.id||movies[0]?.id
   const invite=film?location.origin+'/movies/'+encodeURIComponent(film)+'?play=1':''
   async function act(){
     if(join){
@@ -36,14 +36,14 @@ export function TogetherPage() {
     try{await navigator.clipboard.writeText(invite);show('Посилання скопійовано.')} catch {show('Виділи й скопіюй адресу вручну.')}
   }
   return <div className="together">
-    <div><h1 className="catalog-title">Кімната</h1>
+    <div><h1 className="catalog-title">Посилання на фільм</h1>
     <section className="room-preview">
-      <div><h2>Дивитися разом!</h2>
-
+      <div><h2>{join ? 'Відкрити посилання' : 'Поділитися фільмом'}</h2>
+        <p>Кожен відкриває відео у своєму акаунті й керує переглядом самостійно.</p>
         {!join && <select className="catalog-sort" aria-label="Вибери фільм" value={film||''} onChange={e=>{pick(e.target.value);show('')}}>{movies.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select>}
         <input className="catalog-sort" type="url" aria-label="Посилання на фільм" placeholder="Встав посилання" readOnly={!join} value={join?value:invite} onChange={e=>setValue(e.target.value)}/>
-        <div><button className="btn" onClick={act} disabled={!join&&!invite}>{join?'Приєднатися':'Скопіювати'}</button>
-          <Link onClick={()=>show('')} className="btn btn--glass" to={join?'/together':'/together?join=1'}>{join?'Створити':'Приєднатися'}</Link></div>
+        <div><button className="btn" onClick={act} disabled={!join&&!invite}>{join?'Відкрити':'Скопіювати'}</button>
+          <Link onClick={()=>show('')} className="btn btn--glass" to={join?'/together':'/together?join=1'}>{join?'Створити посилання':'Відкрити посилання'}</Link></div>
         <span role="status">{notice || (isLoading?'Завантажуємо…':error)}</span>
       </div>
     </section></div>

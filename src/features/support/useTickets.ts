@@ -7,6 +7,7 @@ import { getMyTickets, getQueue, type SupportTicket } from './support.api'
 
 function useChat(rooms: string, reload: () => void) {
   const session = useAppSelector(s => s.auth.session)
+  const [offline, setOffline] = useState('')
   useEffect(() => {
     if (!rooms || !session) return
     const ids: string[] = JSON.parse(rooms)
@@ -32,10 +33,12 @@ function useChat(rooms: string, reload: () => void) {
       const join = async () => {
         if (stopped) return
         await Promise.all(ids.map(id => connection.invoke('JoinChat', id, session?.userName)))
+        if (!stopped) setOffline('')
         refresh()
       }
       const retry = () => {
         if (stopped) return
+        setOffline(rooms)
         window.clearTimeout(timer)
         timer = window.setTimeout(() => { void start() }, 15000)
       }
@@ -51,6 +54,7 @@ function useChat(rooms: string, reload: () => void) {
       }
       connection.on('ReceiveMessage', refresh)
       connection.on('TicketClosed', refresh)
+      connection.onreconnecting(() => { if (!stopped) setOffline(rooms) })
       connection.onreconnected(() => join().catch(() => connection.stop()))
       connection.onclose(retry)
       disconnect = async () => {
@@ -61,13 +65,14 @@ function useChat(rooms: string, reload: () => void) {
       }
       await start()
     }
-    void connect().catch(() => { if (!stopped) timer = window.setTimeout(refresh, 10000) })
+    void connect().catch(() => { if (!stopped) setOffline(rooms) })
     return () => {
       stopped = true
       window.clearTimeout(timer)
       void disconnect?.().catch(() => undefined)
     }
   }, [rooms, reload, session])
+  return rooms && offline === rooms ? 'Зв’язок із чатом перервано. Оновлюємо повідомлення кожні 15 секунд.' : ''
 }
 
 export function useTickets(operator: boolean) {
@@ -98,8 +103,8 @@ export function useTickets(operator: boolean) {
   }, [revision, operator])
 
   const tickets = state?.tickets ?? []
-  const live = tickets.filter(t => t.live && (!operator || t.agentId)).map(t => t.id).sort()
-  useChat(live.length ? JSON.stringify(live) : '', refresh)
+  const live = tickets.filter(t => t.live && t.status !== 'closed' && (!operator || t.agentId)).map(t => t.id).sort()
+  const connectionError = useChat(live.length ? JSON.stringify(live) : '', refresh)
   const loading = state?.revision !== revision
   useEffect(() => {
     const reload = () => { if (!document.hidden && !loading) refresh() }
@@ -110,5 +115,5 @@ export function useTickets(operator: boolean) {
       document.removeEventListener('visibilitychange', reload)
     }
   }, [refresh, loading, live.length])
-  return { tickets, loading, error: state?.error, refresh, ready: Boolean(state?.tickets) }
+  return { tickets, loading, error: state?.error || connectionError, refresh, ready: Boolean(state?.tickets) }
 }

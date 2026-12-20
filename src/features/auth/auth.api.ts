@@ -9,7 +9,7 @@ export async function registerUser(values: AuthRequest): Promise<void> {
 }
 
 export async function loginUser(
-  values: AuthRequest,
+  values: { emailOrUserName: string; rememberMe: boolean; password: string },
 ): Promise<AuthResponse> {
   const { data } = await apiClient.post<unknown>('/api/Auth/login', values)
 

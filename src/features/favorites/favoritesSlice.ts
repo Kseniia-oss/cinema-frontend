@@ -92,7 +92,7 @@ const slice = createSlice({
       })
       .addCase(loadServerFavorites.rejected, (s, a) => {
         if (s.loadId !== a.meta.requestId) return
-        s.loadId = ''; s.error = a.payload ?? 'Не вдалося завантажити обране.'
+        s.loadId = ''; s.error = 'Не вдалося завантажити обране. ' + (a.payload ?? '')
       })
       .addCase(toggleFavorite.pending, (s, a) => { s.busy[a.meta.arg] = a.meta.requestId; s.error = '' })
       .addCase(toggleFavorite.fulfilled, (s, a) => {

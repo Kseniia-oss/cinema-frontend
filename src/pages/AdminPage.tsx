@@ -99,11 +99,11 @@ export default function AdminPage() {
                   <div className="admin-movie-heading">
                     <h3>{movie.title || 'Без назви'}</h3>
                     <span className="admin-rating">★ {movie.rating?.toFixed(1) ?? '—'}</span>
-                    <span className="admin-movie-id">{movie.contentType} · {movie.genres.join(', ') || 'Жанр не вказано'}</span>
+                    <span className="admin-movie-id">{[movie.contentType, movie.genres.join(', '), movie.country, movie.duration].filter(Boolean).join(' · ')}</span>
                   </div>
                   <dl className="admin-movie-details">
                     <div><dt>Рік</dt><dd>{movie.year || '—'}</dd></div>
-                    <div><dt>Тариф</dt><dd>{levelName(movie.subscriptionLevel)}</dd></div>
+                    <div><dt>Тариф</dt><dd>{movie.planTitle || levelName(movie.subscriptionLevel)}</dd></div>
                     {catalog.hasAddedDates && (
                       <div><dt>Додано</dt><dd>{movie.createdAt ? new Date(movie.createdAt).toLocaleDateString('uk-UA') : '—'}</dd></div>
                     )}

@@ -1,3 +1,4 @@
+import VideoControls from './VideoControls'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { Link } from 'react-router'
 import axios from 'axios'
@@ -5,6 +6,7 @@ import { useAppSelector } from '../../app/hooks'
 import { apiError } from '../../api/apiError'
 import { getVideoLink, levelName, type VideoLink } from '../subscription/subscription.api'
 
+import { readTimecode, saveTimecode } from './timecode'
 import { progress, remember } from './watchProgress'
 
 type Props = { movieId: string; level: number; autoOpen?: boolean }
@@ -16,11 +18,13 @@ export default function SecureMovieVideoPlayer(props: Props) {
 }
 
 function Player({ movieId, level, autoOpen, account }: Props & { account?: string }) {
-  const paidGuest = level > 1 && !account
-  const [request, setRequest] = useState(autoOpen && !paidGuest ? 1 : 0)
-  const [state, setState] = useState<State>(paidGuest ? 'subscribe' : autoOpen ? 'loading' : 'idle')
+  const guest = !account
+  const [request, setRequest] = useState(autoOpen && !guest ? 1 : 0)
+  const [state, setState] = useState<State>(guest ? 'login' : autoOpen ? 'loading' : 'idle')
   const [error, setError] = useState('')
   const [playing, setPlaying] = useState(false)
+  const [progressError, setProgressError] = useState('')
+  const lastWrite = useRef<number | undefined>(undefined)
   const current = useRef<HTMLVideoElement>(null)
   const position = useRef<number | undefined>(undefined)
   const lastSave = useRef(0)
@@ -30,7 +34,14 @@ function Player({ movieId, level, autoOpen, account }: Props & { account?: strin
   useEffect(() => {
     if (!request) return
     const controller = new AbortController()
-    getVideoLink(movieId, controller.signal).then(stream => {
+    const resume = account && position.current === undefined
+      ? readTimecode(account, movieId, controller.signal).catch(() => {
+          if (!controller.signal.aborted) setProgressError('Не вдалося відновити позицію із сервера.')
+          return progress(account)[movieId]?.seconds ?? 0
+        })
+      : Promise.resolve(position.current)
+    Promise.all([getVideoLink(movieId, controller.signal), resume]).then(([stream, saved]) => {
+      if (!controller.signal.aborted) position.current = saved
       if (controller.signal.aborted) return
       busy.current = false
       setState(stream)
@@ -46,13 +57,13 @@ function Player({ movieId, level, autoOpen, account }: Props & { account?: strin
       }
     })
     return () => controller.abort()
-  }, [request, movieId, level])
+  }, [request, movieId, level, account])
 
   function refresh() {
     if (busy.current) return
     busy.current = true
     const video = current.current
-    if (video && video.currentTime > 0) position.current = video.currentTime
+    if (video && video.readyState >= 1) position.current = video.currentTime
     setPlaying(false)
     setState('loading')
     setRequest(n => n + 1)
@@ -66,14 +77,23 @@ function Player({ movieId, level, autoOpen, account }: Props & { account?: strin
 
   function mark(event: SyntheticEvent<HTMLVideoElement>) {
     const video = event.currentTarget
-    if (busy.current) return
-    if (event.type === 'timeupdate' && Date.now() - lastSave.current < 3000) return
+    if (busy.current || !account || !Number.isFinite(video.duration) || video.duration <= 0) return
+    if (event.type === 'timeupdate' && (video.currentTime < 1 || Date.now() - lastSave.current < 15000)) return
     lastSave.current = Date.now()
-    remember(movieId, video.currentTime, video.duration, account)
+    const seconds = video.ended || video.currentTime >= video.duration - Math.min(3, video.duration * 0.03)
+      ? 0 : video.currentTime
+    if (seconds === lastWrite.current || (seconds === 0 && !position.current && !lastWrite.current)) return
+    remember(movieId, seconds, video.duration, account)
+    lastWrite.current = seconds
+    saveTimecode(account, movieId, seconds).then(() => setProgressError('')).catch(() => {
+      if (lastWrite.current === seconds) lastWrite.current = undefined
+      setProgressError('Не вдалося зберегти позицію на сервері. Повторимо під час перегляду.')
+    })
   }
 
   return <section aria-label="Перегляд фільму">
     <h2>Перегляд фільму</h2>
+    {progressError && <p role="alert">{progressError}</p>}
     {(state === 'idle' || state === 'error') && <>
       {state === 'error' && <p role="alert">{error}</p>}
       <button className="btn" onClick={() => { retried.current = false; refresh() }}>{state === 'idle' ? 'Дивитися' : 'Спробувати ще раз'}</button>
@@ -85,15 +105,17 @@ function Player({ movieId, level, autoOpen, account }: Props & { account?: strin
       <Link className="btn" to={'/subscription?film=' + encodeURIComponent(movieId) + '&level=' + level}>Оформити підписку</Link>{' '}
       {!account && <Link to={'/login?next=' + encodeURIComponent('/movies/' + movieId + '?play=1')}>Уже є підписка? Увійти</Link>}
     </>}
-    {typeof state !== 'string' && <video ref={current} src={state.url} controls autoPlay playsInline preload="metadata"
+    {typeof state !== 'string' && <div className="video-stage"><video ref={current} src={state.url} controls autoPlay playsInline preload="metadata"
       style={{ width: '100%', maxWidth: 960, background: '#000' }}
       onLoadedMetadata={e => {
         const v = e.currentTarget
-        const saved = position.current ?? progress(account)[movieId]?.seconds
-        if (saved && saved < v.duration) v.currentTime = saved
+        const saved = position.current
+        if (saved && saved < v.duration) {
+          lastWrite.current = saved
+          v.currentTime = saved
+        }
       }}
       onPlay={() => { if (state.expiresAt && Date.now() >= state.expiresAt) refresh(); else setPlaying(true) }}
-      onPlaying={() => { if (autoOpen && request === 1) current.current?.scrollIntoView({ block: 'center' }) }}
       onPause={e => { setPlaying(false); mark(e) }}
       onSeeking={() => { if (state.expiresAt && Date.now() >= state.expiresAt) refresh() }}
       onTimeUpdate={mark} onSeeked={mark} onEnded={e => { setPlaying(false); mark(e) }}
@@ -103,6 +125,6 @@ function Player({ movieId, level, autoOpen, account }: Props & { account?: strin
         setError('Не вдалося відтворити відео.')
         setState('error')
       }}
-    />}
+    /><VideoControls media={current}/></div>}
   </section>
 }
