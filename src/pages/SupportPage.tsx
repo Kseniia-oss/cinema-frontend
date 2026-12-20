@@ -34,6 +34,7 @@ export default function SupportPage() {
 function SupportForm() {
   const [live, setLive] = useState(false)
   const { tickets, loading: listLoading, error: listError, refresh: loadTickets, ready } = useTickets(false)
+  const hasOpenTicket = tickets.some(ticket => ticket.status !== 'closed')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [touched, setTouched] = useState(false)
@@ -57,7 +58,7 @@ function SupportForm() {
     event.preventDefault()
     setTouched(true)
 
-    if (pending.current || !ready || tickets.length || listLoading || subjectError || messageError) return
+    if (pending.current || !ready || hasOpenTicket || listLoading || subjectError || messageError) return
 
     pending.current = true
     setSending(true)
@@ -82,7 +83,7 @@ function SupportForm() {
     <section className="support-page">
       <h1>Підтримка</h1>
 
-      {ready && !tickets.length && <form className="support-form glass" onSubmit={handleSubmit} noValidate>
+      {ready && !hasOpenTicket && <form className="support-form glass" onSubmit={handleSubmit} noValidate>
         <h2>Нове звернення</h2>
         <div className="queue-actions" role="group" aria-label="Спосіб зв’язку">
           {[false, true].map(mode => <button type="button" key={String(mode)} aria-pressed={live === mode}

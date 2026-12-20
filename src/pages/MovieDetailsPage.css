@@ -29,7 +29,7 @@
 .details-media h2{font-size:20px;margin-bottom:16px}
 .details-media video,.screen video{border-radius:12px}
 .details-media button{border:0;color:inherit;padding:8px 20px;border-radius:12px;background:var(--gradient-button);cursor:pointer}
-.screen video{max-width:none!important;max-height:80vh;aspect-ratio:1280/664;object-fit:contain}
+.screen video{max-width:none!important;max-height:none;aspect-ratio:1280/664;object-fit:contain}
 .screen h2{display:none}
 .screen section:has(:not(video)):not(:has(video)){display:grid;gap:12px;justify-items:center;align-content:center;min-height:240px;border-radius:12px;background:#0006}
 .watching .details-main{padding-top:0;margin-top:-30px}
@@ -48,10 +48,56 @@
 .film-about>div,.film-description{gap:16px;font-size:14px;margin-top:14px}
 .details-page .rail,.details-page .promo{margin-top:0}
 .details-page .promo{padding:20px;min-height:180px}
-.watching .screen{padding-top:66px}.watching .details-main{display:flex;flex-direction:column;margin-top:0}
+.watching .screen{padding-top:58px}.watching .details-main{display:flex;flex-direction:column;margin-top:0}
 .watching .details-actions{width:100%}.watching h1{align-self:start}
 }
 
 .details-media:empty{display:none}
 
 .details-scenery .poster-fallback img{display:none}
+.video-stage{position:relative;isolation:isolate;background:#000;border-radius:12px;overflow:hidden}
+.video-stage video{display:block;cursor:pointer}
+.video-stage:fullscreen video{height:100%;width:100%}
+.video-stage button,.video-stage select{display:grid;place-items:center;cursor:pointer;background:#ffffff16;border:none;border-radius:50%;color:#fff;width:38px;height:38px;font-size:20px;padding:0}
+.video-stage button:hover{background:var(--gradient-button);color:#66fff5}
+.video-stage .video-start{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:84px;width:84px;font-size:32px;backdrop-filter:blur(8px)}
+.video-stage [role=alert]{position:absolute;bottom:25%;left:5%;background:#0009;padding:10px}
+.video-controls{position:absolute;bottom:0;inset-inline:0;padding:18px;display:flex;gap:10px;align-items:center;background:linear-gradient(transparent,#000c)}
+.video-controls input{position:absolute;width:calc(100% - 36px);top:0;margin:0;appearance:none;height:4px;border-radius:9px;accent-color:#fff;cursor:pointer}
+.video-controls input::-webkit-slider-thumb{appearance:none;width:10px;height:10px;background:white;border-radius:50%}
+.video-controls select{width:auto;border-radius:16px;font-size:13px;padding:0 6px;margin-left:auto}
+.video-controls option{background:#18112e}
+.video-controls span{font-size:12px;background:#ffffff18;padding:6px;border-radius:14px}
+.details-media:has(.cast-list){padding:0;background:none;border:0}
+.details-media:has(.cast-list) h2{font:500 32px/40px var(--font-display);margin-bottom:30px}
+.details-page .cast-list{margin:0;display:flex;gap:20px;overflow:auto;scrollbar-width:none}
+.details-page .cast-list li{flex:none;width:calc((100% - 100px)/6);aspect-ratio:1;border-radius:50%;padding:10px;align-content:center;text-align:center;background:linear-gradient(#39275b,#100822);overflow:hidden}
+.cast-name{display:grid;justify-items:center;gap:12px;font:500 14px var(--font-display);text-decoration:none}
+.cast-name span{font-size:30px}
+.details-page .cast-role{font-size:12px}
+.details-page .details-main .details-info h1{line-height:1.25}
+.details-page .details-actions .favorite-button{flex-direction:row-reverse}
+@media(max-width:1000px){.details-page .cast-list li{width:140px}}
+@media(max-width:760px){
+.video-stage .video-start{height:46px;width:46px;font-size:20px}
+.video-controls{padding:8px;gap:3px}
+.video-controls input{width:calc(100% - 16px)}
+.video-controls button{width:27px;height:27px;font-size:16px}.video-controls span{font-size:10px;padding:2px}
+.video-controls select{font-size:10px;padding:0;height:26px}
+.details-page .cast-list li{width:90px}.cast-name{font-size:9px;gap:6px}.cast-name span{font-size:17px}
+.details-page .cast-role{display:none}.details-page .cast-list{gap:10px}
+.details-page .room-preview h2{font-size:12px}.details-page .room-preview p{display:none}
+.details-page .room-preview .btn{font-size:10px;margin-top:10px;padding:6px}.details-page .room-preview img{min-height:122px;max-height:145px}
+.details-page .room-preview>div{padding:12px}
+}
+
+.promo-review{min-height:247px;background-image:url('/astera/cinema.webp')}
+.back-film{display:none}
+@media(max-width:760px){
+.app-layout:has(.watching) .site-header{display:none}
+.watching .back-film{display:block;position:absolute;top:12px;left:0;width:32px;height:32px;border:none;background:#ffffff1a;color:#fff;border-radius:50%;font-size:24px;line-height:24px}
+.watching .screen video{aspect-ratio:361/188}
+.details-page .promo-review h2{font-size:14px;line-height:18px}
+.details-page .promo-review p{font-size:11px}.details-page .promo-review .btn{min-height:35px;font-size:11px;padding-inline:12px}
+}
+@media(min-width:1301px){.home-page .room-preview>div{padding-block:12px}.details-page .room-preview p{margin-block:10px}.details-page .room-preview>div{padding:14px 20px}}

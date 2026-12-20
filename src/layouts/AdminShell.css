@@ -17,3 +17,11 @@
 .studio input[type=file]{max-width:100%;min-width:0}
 @media(max-width:1250px){.studio-content,.studio-top{padding-inline:22px}.studio{grid-template-columns:190px minmax(0,1fr)}}
 @media(max-width:760px){.studio{display:block}.studio-menu{position:static;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 16px}.studio-menu p{display:none}.studio-account{margin-left:auto}.studio-menu nav{display:flex;flex-wrap:wrap;order:3}.studio-menu nav a{font-size:11px;padding:6px}.studio-top{height:52px}.studio-top strong{font-size:15px}.studio-top,.studio-content{padding-inline:16px}.studio .movie-form{padding:14px}}
+.studio-menu{gap:12px;background:#ffffff0e}
+.studio-menu nav a,.studio-account{font:400 12px/17px var(--font-display);display:flex;align-items:center;gap:8px}
+.studio-menu nav a::before{content:'';width:16px;height:16px;flex:none;background:url('/astera/grid.svg') center/contain no-repeat}
+.studio-menu nav a[href="/admin"]::before{background-image:url('/astera/room.svg')}
+.studio-menu nav a[href="/admin/movies/new"]::before{content:'+';background:none;text-align:center}
+.studio-menu nav a.active{background:linear-gradient(90deg,#5d015c,transparent)}
+.studio-top strong{font-weight:600}
+@media(min-width:761px){.studio-menu p{margin:-8px 0 16px;text-align:center}.studio-brand img{width:122px}.studio-menu{padding-top:24px}.studio-content{padding-top:28px}}

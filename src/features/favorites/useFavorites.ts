@@ -12,7 +12,7 @@ export function useFavorites() {
   const ids = loggedIn ? serverIds : guestIds
 
   return {
-    ids, error, disabled: (id: string) => loggedIn && (!serverLoaded || syncing || Boolean(loadId || busy[id])),
+    ids, error, pending: (id: string) => Boolean(busy[id]), disabled: (id: string) => loggedIn && (!serverLoaded || syncing || Boolean(loadId || busy[id])),
     loggedIn,
     ready: !loggedIn || serverLoaded,
     isFavorite: (movieId: string) => ids.includes(movieId),

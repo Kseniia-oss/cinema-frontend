@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useAppSelector } from '../app/hooks'
+import { refreshPlanSession } from '../features/auth/auth.api'
+import { sessionStarted } from '../features/auth/authSlice'
+import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { useLogout } from '../features/auth/useLogout'
-import { canEditMovies } from '../features/auth/roles'
+import { studioPath } from '../features/auth/roles'
 import AdminShell from './AdminShell'
 import AsteraBackground from '../components/AsteraBackground'
 import FavoritesSync from '../features/favorites/FavoritesSync'
@@ -10,16 +12,32 @@ import logo from '../assets/astera-logo.svg'
 import './MainLayout.css'
 
 const navigation = [['/catalog','Каталог'],['/recommendations','Рекомендації'],['/actors','Актори'],['/popular','Популярне'],['/new','Новинки']]
-const shortcuts = [['/','home','Головна'],['/catalog','grid','Каталог'],['/together','room','Дивитися разом'],['/favorites','favorites','Обране'],['/profile','user','Профіль']]
+const shortcuts = [['/','home','Головна'],['/catalog','grid','Каталог'],['/together','room','Поділитися фільмом'],['/favorites','favorites','Обране'],['/profile','user','Профіль']]
 
 export default function MainLayout() {
   const session = useAppSelector((state) => state.auth.session)
   const { handleLogout, isLoggingOut, logoutNotice } = useLogout()
+  const dispatch = useAppDispatch()
+  const [portalFailure, setPortalFailure] = useState('')
+  const email = session?.email
+  useEffect(() => {
+    function reconcile() {
+      if (!email || sessionStorage.getItem('astera.portal') !== email) return
+      sessionStorage.removeItem('astera.portal')
+      refreshPlanSession().then(updated => {
+        dispatch(sessionStarted(updated))
+        setPortalFailure('')
+      }).catch(() => setPortalFailure(email))
+    }
+    reconcile()
+    window.addEventListener('pageshow', reconcile)
+    return () => window.removeEventListener('pageshow', reconcile)
+  }, [email, dispatch])
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [query, setQuery] = useState('')
   const menu = useRef<HTMLDetailsElement>(null)
-  const manager = session && canEditMovies(session)
+  const studio = studioPath(session)
   const avatar = session?.userName.slice(0,1).toUpperCase()
   useEffect(() => {
     function close(e: Event) {
@@ -38,7 +56,7 @@ export default function MainLayout() {
   }
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return <AdminShell />
   return (
-    <div className="app-layout" data-view={pathname}>
+    <div className="app-layout" data-view={pathname} data-user={session ? "member" : "guest"}>
       <AsteraBackground />
       <header className="site-header">
         <div className="container header-content">
@@ -48,41 +66,52 @@ export default function MainLayout() {
           </nav>
           <form className="header-search" role="search" onSubmit={handleSearch}>
             <img src="/astera/search.svg" alt="" width="18" height="18"/>
-            <input type="search" maxLength={250} aria-label="Пошук фільмів" placeholder="Пошук за назвою.." value={query} onChange={event=>setQuery(event.target.value)} />
+            <input type="search" maxLength={250} aria-label="Пошук фільмів" placeholder="Пошук" value={query} onChange={event=>setQuery(event.target.value)} />
           </form>
           <div className="header-actions">
             <NavLink className="header-fav" to="/favorites" aria-label="Обране"><img src="/astera/heart.svg" alt="" width="24"/></NavLink>
-            <NavLink className="header-group" to="/together" aria-label="Дивитися разом"><img src="/astera/room.svg" alt="" width="24"/></NavLink>
-            <NavLink className="header-alert" to="/support" aria-label="Підтримка й повідомлення"><img src="/astera/bell.svg" alt="" width="24"/></NavLink>
-            {!session ? <Link className="header-link" to="/login">Вхід</Link> : <details ref={menu} className="profile-menu">
+            <NavLink className="header-group" to="/together" aria-label="Поділитися фільмом"><img src="/astera/room.svg" alt="" width="24"/></NavLink>
+            <NavLink className="header-alert" to="/notifications" aria-label="Новини та сповіщення"><img src="/astera/bell.svg" alt="" width="24"/></NavLink>
+            {!session ? <Link className="header-link" to="/login">Увійти</Link> : <details ref={menu} className="profile-menu">
               <summary className="header-user" aria-label="Меню профілю">{avatar}</summary>
               <div className="menu-panel">
                 <Link to="/profile">{session.userName} · Профіль</Link>
-                <Link to="/subscription">Підписка</Link>
+                <Link to="/profile/settings">Налаштування</Link><Link to="/subscription">Підписка</Link>
                 <Link to="/favorites">Обране</Link>
                 <Link to="/support">Підтримка</Link>
-                {manager && <Link to="/admin">Адмінпанель</Link>}
+                {studio && <Link to={studio}>Адмінпанель</Link>}
                 {session && <button type="button" onClick={handleLogout} disabled={isLoggingOut}>Вийти</button>}
               </div>
             </details>}
           </div>
         </div>
       </header>
-      <FavoritesSync />
       <main className="main-content">
+        <FavoritesSync />
+        {email && portalFailure === email && <p className="session-notice" role="alert">Не вдалося оновити права після повернення зі Stripe. Увійди повторно.</p>}
         {logoutNotice && <p className="session-notice" role="status">{logoutNotice}</p>}
         <Outlet />
       </main>
       <footer className="site-footer">
-        <div className="container footer-top">
-          <Link to="/"><img width="91" src={logo} alt="Astera"/></Link>
-          <nav aria-label="Розділи"><Link to="/catalog">Каталог</Link><Link to="/favorites">Обране</Link><Link to="/subscription">Тарифи</Link><Link to="/support">Підтримка</Link></nav>
-          <nav aria-label="Акаунт">{manager && <Link to="/admin">Адмінпанель</Link>}
-            <Link to={session?'/profile':'/login'}>{session?'Мій профіль':'Вхід'}</Link>
-            {session && <button type="button" onClick={handleLogout}>Вийти</button>}
-          </nav>
-        </div>
-        <div className="container footer-bottom"><span>© 2026 Astera. All Rights Reserved.</span>
+        <div className="footer-inner">
+          <div className="footer-row">
+            <Link to="/" aria-label="Astera — на головну"><img width="91" height="40" src={logo} alt="Astera"/></Link>
+            <nav className="footer-links" aria-label="Розділи"><Link to="/about">Про нас</Link><Link to="/support">Співпраця</Link><Link to="/subscription">Тарифи</Link><Link to="/partners">Партнери</Link></nav>
+            <div className="footer-stores">
+              <span className="footer-store" role="img" aria-label="App Store">App Store</span>
+              <span className="footer-store" role="img" aria-label="Google Play"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M0 0l8 8-8 8z" fill="#00d2ff"/><path d="M0 0l11 5.500L8 8z" fill="#00f076"/><path d="M0 16l11-5.500L8 8z" fill="#ff3a44"/><path d="M11 5.500l3 2.500-3 2.500L8 8z" fill="#ffd400"/></svg>Google Play</span>
+            </div>
+            <div className="footer-social">
+              <svg width="24" height="27" viewBox="0 0 24 27" role="img" aria-label="Telegram"><path d="M22.800 2.400L1.200 10.800c-.9.4-.9 1 0 1.200l5.400 1.700 2 6.200c.2.700.4.900 1 .9.500 0 .700-.2 1-.5l2.600-2.500 5.400 4c1 .6 1.700.3 2-.9L24 3.900c.4-1.500-.6-2.100-1.200-1.500zM9 16.500l9.500-8.600-7.600 9.800z" fill="#fff"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" role="img" aria-label="Instagram"><rect width="24" height="24" rx="7" fill="#fff"/><circle cx="12" cy="12" r="5" fill="none" stroke="#1f1339" strokeWidth="2.200"/><circle cx="18" cy="6" r="1.400" fill="#1f1339"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" role="img" aria-label="Facebook"><rect width="24" height="24" rx="4" fill="#fff"/><path d="M16.500 24v-9h3l.5-3.500h-3.500V9.300c0-1 .3-1.700 1.800-1.700H20V4.500c-.3 0-1.400-.1-2.600-.1-2.600 0-4.400 1.600-4.400 4.500v2.600H10V15h3v9z" fill="#1f1339"/></svg>
+            </div>
+          </div>
+          <div className="footer-rule" />
+          <div className="footer-bottom">
+            <span>© 2026 Astera. All Rights Reserved.</span>
+            <span className="footer-legal"><Link to="/about">Політика конфіденційності</Link><i aria-hidden="true" /><Link to="/about">Умови використання</Link></span>
+          </div>
         </div>
       </footer>
       <nav className="dock" aria-label="Мобільне меню">

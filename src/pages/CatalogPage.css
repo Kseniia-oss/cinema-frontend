@@ -1,6 +1,6 @@
 .catalog-title,.rail h2,.home-cast h2,.details-page h2,.people-page h1{font:500 32px/40px var(--font-display)}
 .catalog-title{margin-bottom:30px}
-.catalog-layout{display:grid;grid-template-columns:24% 66.25%;justify-content:space-between;align-items:start}
+.catalog-layout{display:grid;grid-template-columns:23.828125% 66.171875%;justify-content:space-between;align-items:start}
 .catalog-filters.glass,.catalog-sort,.catalog-search,.genre-list button,.type-chips button{border-radius:12px;background:#ffffff1a;color:inherit;border:0}
 .catalog-filters{display:flex;flex-direction:column;gap:30px;padding:20px;min-width:0}
 .catalog-filters h2{font:500 24px/30px var(--font-display)}
@@ -72,6 +72,9 @@ body:has(.catalog-filters.is-open){overflow:hidden}
 }
 .genre-list button:first-letter{text-transform:uppercase}
 
-@media(min-width:1301px){.catalog-results .catalog-search{margin-left:2px}.catalog-filters{gap:27px}.catalog-filters .genre-list{row-gap:8px}}
+@media(min-width:1301px){.catalog-filters{gap:27px}.catalog-filters .genre-list{row-gap:8px}}
 
 .genre-list button::first-letter{text-transform:uppercase}
+
+@media(min-width:761px){.catalog-page .favorites-tools{margin-bottom:15px}}
+@media(min-width:1440px){.catalog-page .movie-card,.catalog-page .movie-card-link{height:287px}}

@@ -5,7 +5,7 @@ import MovieCard from '../components/MovieCard'
 import Pagination from '../components/Pagination'
 import './CatalogPage.css'
 
-const types = ['Фільми','Серіали','Мультфільми','Подкасти','Мюзикли','ТВ-шоу']
+const types = ['Фільми']
 
 export function Types({value,onChange}:{value:string;onChange:(type:string)=>void}) {
   return <div className="type-chips">{['',...types].map(t=><button key={t} type="button" aria-pressed={t===value} onClick={()=>onChange(t)}>{t||'Усі'}</button>)}</div>
@@ -27,6 +27,7 @@ export default function CatalogPage() {
         <aside id="filter-panel" className={'catalog-filters glass' + (open ? ' is-open' : '')} aria-label="Фільтри">
           <h2>Фільтри<button type="button" className="mobile-filter" aria-label="Закрити" onClick={()=>setOpen(false)}>×</button></h2>
 
+          {catalog.facetsError && <p role="alert">Не всі фільтри завантажено. <button type="button" className="btn" onClick={catalog.retryFacets}>Оновити фільтри</button></p>}
           <fieldset className="desktop-types"><legend>Тип контенту</legend>
             <div className="radio-grid">{['',...types].map(t=><label key={t} className="radio"><input type="radio" name="type" checked={catalog.content===t} onChange={()=>catalog.setContent(t)}/>{t||'Усі'}</label>)}</div>
           </fieldset>
@@ -41,6 +42,7 @@ export default function CatalogPage() {
             <select className="catalog-sort" aria-label="Тариф фільму" value={catalog.level} onChange={e => catalog.setLevel(e.target.value)}>
               <option value="">Усі тарифи</option><option value="1">Free</option>
               <option value="2">Standard</option><option value="3">Pro</option>
+              {catalog.plans.map(([id,title])=><option key={id} value={id}>{title}</option>)}
             </select>
           </fieldset>
           <fieldset>
@@ -102,7 +104,7 @@ export default function CatalogPage() {
               </svg>
               <input
                 type="search"
-                maxLength={250} placeholder="Пошук за назвою…"
+                maxLength={250} placeholder="Пошук"
                 aria-label="Пошук за назвою"
                 value={catalog.query}
                 onChange={(event) => catalog.setQuery(event.target.value)}

@@ -66,7 +66,7 @@ export default function TicketHistory({ ticket, refresh, operator = false }: Pro
         {accept ? 'Прийняти й відповісти' : 'Відповісти'}
       </button>}
       {canClose && <button type="button" className="btn btn--glass" disabled={busy} onClick={() => {
-        if (window.confirm('Закрити звернення? Після закриття історія не відображатиметься.')) void send(true)
+        if (window.confirm('Закрити звернення? Писати в ньому більше не можна буде.')) void send(true)
       }}>Закрити звернення</button>}
     </div>
     {error && <p role="alert" className="support-error">{error}</p>}

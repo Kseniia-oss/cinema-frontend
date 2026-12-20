@@ -9,6 +9,9 @@ import './MovieForm.css'
 
 const fields = [
   { name: 'title', label: 'Назва фільму', type: 'text' },
+  { name: 'genre', label: 'Жанр', type: 'text' },
+  { name: 'country', label: 'Країна', type: 'text' },
+  { name: 'rating', label: 'Рейтинг', type: 'number' },
   { name: 'year', label: 'Рік випуску', type: 'number' },
 ] as const
 
@@ -67,6 +70,7 @@ export default function CreateMoviePage() {
                 <input
                   id={id}
                   type={field.type}
+                  step={field.name === 'rating' ? 'any' : undefined}
                   {...formik.getFieldProps(field.name)}
                   required
                   aria-invalid={Boolean(error)}
@@ -84,10 +88,10 @@ export default function CreateMoviePage() {
         </div>
 
         <div className="movie-form-field">
-          <label htmlFor="movie-genre">Жанри</label>
-          <input id="movie-genre" placeholder="Драма, пригоди" {...formik.getFieldProps('genre')} />
+          <p>{detail.movie?.duration ? 'Тривалість: ' + detail.movie.duration : 'Тривалість визначається автоматично після завантаження відео.'}</p>
           <label htmlFor="movie-access">Доступ до перегляду</label>
           <select id="movie-access" {...formik.getFieldProps('access')}>
+            {detail.movie?.subscriptionLevel === 0 && <option value="0">{detail.movie.planTitle || 'Поточний тариф'}</option>}
             <option value="1">Безкоштовний</option>
             <option value="2">Підписка Standard</option>
             <option value="3">Підписка Pro</option>
@@ -98,6 +102,7 @@ export default function CreateMoviePage() {
             rows={5}
             {...formik.getFieldProps('description')}
           />
+          {formik.touched.description && formik.errors.description && <p role="alert" className="movie-form-error">{formik.errors.description}</p>}
         </div>
 
         <div className="movie-form-actions">

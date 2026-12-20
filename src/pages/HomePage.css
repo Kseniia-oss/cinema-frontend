@@ -54,3 +54,24 @@
 @media(max-width:760px){.together .room-preview>div{padding:18px;background:#10092499}.together .room-preview h2{font-size:20px}}
 
 .room-preview>div{display:flex;flex-direction:column;justify-content:space-between;gap:15px}
+.promo-quests{background-image:url('/astera/quests.webp');min-height:227px}
+.promo-pro{background-image:url('/astera/crown.webp')}
+.promo h2,.promo p{max-width:min(54%,510px)}
+.home-page .room-preview>div{padding-block:15px}
+.home-page .room-preview p{margin:10px 0 14px}
+.welcome{width:100%;max-width:none;max-height:none;background:linear-gradient(145deg,#0f001c,#100d45,#010015);padding:0;border:0;color:inherit}
+.welcome>div{margin:auto;display:flex;flex-direction:column;text-align:center;align-items:center;width:min(361px,100% - 32px);min-height:100dvh;padding:16.67dvh 0 34px}
+.welcome img{width:100%;height:min(231px,28dvh);border-radius:12px;object-fit:cover;object-position:right}
+.welcome button{min-height:44px;font:500 14px var(--font-display);cursor:pointer;color:inherit}
+.welcome .btn{margin-top:auto;width:100%}
+.welcome-skip{margin-top:13px;border:0;background:none}
+.welcome-dots{display:flex;gap:5px;margin:30px auto}
+.welcome-dots span{width:8px;height:8px;border-radius:8px;background:#fff4}
+.welcome-dots [aria-current=true]{width:24px;background:#fffaf5}
+.welcome h2{font-size:16px}
+.welcome p{font-size:14px;margin:12px 0 35px}
+body:has(.welcome[open]){overflow:hidden}
+@media(min-width:761px){[data-user=guest] .feature-hero{margin-top:68px}[data-user=guest] .home-page .room-preview img{max-height:205px;min-height:205px}[data-user=guest] .home-page .room-preview>div{align-self:center}}
+@media(max-width:1020px){.room-preview>div>div{gap:8px}.home-page .room-preview img{max-height:none}}
+
+@media(min-width:1301px){.home-page .room-preview>div{padding-block:12px}}

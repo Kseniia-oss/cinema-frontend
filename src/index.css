@@ -75,3 +75,10 @@ h1, h2, h3 {
 }
 .state-box h3 { font-size: 18px; }
 .state-box p { margin: 0; color: rgba(255, 250, 245, 0.7); }
+.btn,.auth-button,.favorite-button,.header-link,.type-chips button,.genre-list button{transition:box-shadow .2s ease,color .2s ease,background-color .2s ease,transform .2s ease}
+@media(hover:hover){
+body :is(.btn,.auth-button):not(:disabled):hover{box-shadow:0 0 15px #66fff5;filter:none}
+body :is(.btn--glass,.favorite-button,.auth-guest):not(:disabled):hover{color:#66fff5;box-shadow:none}
+}
+body :is(.btn,.auth-button,.header-link,.favorite-button--full):not(:disabled):active{background:#5d015c;color:#fffaf5;box-shadow:none;transform:scale(.99)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}}

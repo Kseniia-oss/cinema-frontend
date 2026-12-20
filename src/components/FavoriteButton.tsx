@@ -19,7 +19,7 @@ function Heart({ filled }: { filled: boolean }) {
 }
 
 export default function FavoriteButton({ movieId, title, variant = 'card' }: Props) {
-  const { isFavorite, toggle, disabled } = useFavorites()
+  const { isFavorite, toggle, disabled, pending } = useFavorites()
   const active = isFavorite(movieId)
 
   return (
@@ -27,6 +27,7 @@ export default function FavoriteButton({ movieId, title, variant = 'card' }: Pro
       type="button"
       className={`favorite-button favorite-button--${variant}${active ? ' is-active' : ''}`}
       disabled={disabled(movieId)}
+      aria-busy={pending(movieId)}
       aria-pressed={active}
       aria-label={
         variant === 'card'
@@ -35,8 +36,8 @@ export default function FavoriteButton({ movieId, title, variant = 'card' }: Pro
       }
       onClick={() => toggle(movieId)}
     >
-      <Heart filled={active} />
-      {variant === 'full' && (active ? 'В обраному' : 'Додати в обране')}
+      {pending(movieId) ? <span role="status" aria-label="Зберігаємо обране">…</span> : <Heart filled={active} />}
+      {variant === 'full' && (active ? 'В обраному' : 'Улюблене')}
     </button>
   )
 }

@@ -9,7 +9,7 @@
 .movie-card-rating span,.details-rating span{color:#ffaa22}
 .movie-card-info{position:absolute;left:15px;bottom:14px;right:12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .movie-card-title,.movie-card-year{width:100%;font:400 14px/17px var(--font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.movie-card-year{font-family:var(--font-body);font-weight:500}
+.movie-card-year{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font-family:var(--font-body);font-weight:500}
 .movie-card-paid{margin-bottom:5px;padding:6px 12px;border-radius:8px;font:500 12px/15px var(--font-body);background:var(--gradient-button-mobile)}
 .movie-card .favorite-button--card{top:5px;right:5px;border:0;background:none;width:40px;height:43px;filter:drop-shadow(0 1px 4px #0007)}
 .movie-card .favorite-button--card svg{width:20px;height:20px}
@@ -21,4 +21,20 @@
 .movie-card-paid{font-size:10px;padding:5px 10px;line-height:13px;margin-bottom:0}
 .movie-card-rating{font-size:10px;line-height:12px;top:12px;left:8px}
 .movie-card .favorite-button--card{top:0;right:0}.movie-card .favorite-button--card svg{width:17px}
+}
+
+@media(hover:hover){
+.movie-card-link::after{content:'▶';display:grid;place-items:center;position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:#ffffff24;backdrop-filter:blur(10px);opacity:0;transition:opacity .2s}
+.movie-card-link:is(:hover,:focus-visible)::after{opacity:1}
+.movie-card-link:hover>.poster-img{filter:blur(3px)}
+}
+.movie-card-info{right:15px;bottom:14px}
+.movie-card .favorite-button.is-active{color:#5d015c;filter:drop-shadow(0 0 1px #fff)}
+.movie-card .favorite-button.is-active svg{stroke:#fffaf5;stroke-width:1.2}
+@media(max-width:760px){
+.movie-card-info{right:8px;bottom:12px}
+.movie-card-paid,.movie-card-rating{border-radius:49px}
+.movie-card-rating{top:13px}
+.movie-card .favorite-button--card{right:-3px;top:1px}
+.movie-card-link .movie-card-year{white-space:nowrap;display:block}
 }

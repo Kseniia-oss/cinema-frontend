@@ -15,3 +15,18 @@
 .rail-track{gap:10px;margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}
 .rail-item{flex-basis:155px}#continue .rail-item{flex-basis:117px}
 }
+#continue .rail-item{flex-basis:calc((100% - 60px)/4)}
+#continue h2{font:500 24px/30px var(--font-display)}
+.resume-card{display:block;position:relative;aspect-ratio:305/229;border-radius:12px;overflow:hidden;color:var(--color-cream)}
+.resume-card>span{position:absolute;inset:0;padding:15px;display:flex;flex-direction:column;gap:15px;justify-content:end;background:linear-gradient(transparent,#000d)}
+.resume-card strong{font:500 16px/20px var(--font-display);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.resume-card small{font:500 14px/17px var(--font-body)}
+.resume-card progress{appearance:none;height:4px;width:100%;border:0;border-radius:12px;overflow:hidden;background:#fff5;accent-color:var(--color-cream)}
+.resume-card progress::-webkit-progress-bar{background:#fff5}
+.resume-card progress::-webkit-progress-value{background:var(--color-cream)}
+@media(max-width:1000px){#continue .rail-item{flex-basis:calc((100% - 40px)/3)}}
+@media(max-width:760px){
+#continue .rail-track{gap:16px}#continue .rail-item{flex-basis:267px}
+.resume-card{aspect-ratio:267/170}.resume-card>span{gap:0}.resume-card strong,.resume-card small{font-size:10px;line-height:14px}
+}
+@media(max-width:760px){#continue h2{font:700 14px/18px var(--font-body)}}

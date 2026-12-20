@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useEffect, useState } from 'react'
 import { apiError } from '../../api/apiError'
 import { getFilmParticipants, type FilmCastMember } from './participants.api'
@@ -26,7 +27,7 @@ function CastSection({ movieId }: { movieId: string }) {
   if (state.status==='ready' && !state.people.length) return null
   return (
     <section aria-label="Учасники фільму">
-      <h2>Учасники</h2>
+      <h2>Акторський склад</h2>
 
       {state.status === 'loading' && <p role="status">Завантажуємо учасників…</p>}
 
@@ -47,7 +48,7 @@ function CastSection({ movieId }: { movieId: string }) {
         <ul className="cast-list">
           {state.people.map((person) => (
             <li key={person.id}>
-              <span className="cast-name">{person.name}</span>
+              <Link to={'/actors/' + encodeURIComponent(person.id)} className="cast-name"><span>{person.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</span>{person.name}</Link>
               <span className="cast-role">
                 {person.roles.length > 0 ? person.roles.join(', ') : 'Роль не вказано'}
               </span>

@@ -1,3 +1,4 @@
+import Welcome from '../components/Welcome'
 import { useEffect, useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAppSelector } from '../app/hooks'
@@ -54,23 +55,28 @@ export default function HomePage() {
   return (
     <div className="home-page">
 
+      {!account && <Welcome />}
       <HeroCarousel movies={byRating} />
       <section className="room-preview">
-        <img src="/astera/group.png" alt="" />
-        <div><h2>Дивитися разом</h2>
-          <div><Link to="/together" className="btn">Створити</Link><Link className="btn btn--glass" to="/together?join=1">Приєднатися</Link></div>
+        <img src="/astera/friends.webp" alt="" />
+        <div><h2>Поділитися фільмом</h2>
+          <p>Обери фільм і надішли друзям посилання на його сторінку.</p><div><Link to="/together" className="btn">Створити посилання</Link><Link className="btn btn--glass" to="/together?join=1">Відкрити посилання</Link></div>
         </div>
       </section>
 
       <MovieRail id="continue" title="Продовжити перегляд" movies={continued.slice(0,12)} />
-      <MovieRail id="recommended" title="Рекомендовано для вас" movies={byRating.slice(0,12)} />
+      <MovieRail id="recommended" title={account?'Рекомендовано для вас':'Рекомендації'} movies={byRating.slice(0,12)} />
 
+      <section className="promo promo-quests">
+        <h2>Збери свою добірку!</h2><p>Натисни серце на постері, щоб зберегти фільм на потім.</p>
+        <Link className="btn" to="/favorites">Переглянути обране</Link>
+      </section>
       <HomeCast movies={movies} />
       {movies.length > 1 && <MovieRail id="popular"  title="Популярне" movies={byRating.slice(0, 12)} />}
 
       <section className="promo promo-pro">
-        <span>Premium</span><h2>Більше можливостей для перегляду</h2><p>Дивіться без реклами, отримуйте доступ до ексклюзивного контенту та насолоджуйтеся кіно у найкращій якості.</p>
-        <Link className="btn" to="/subscription">Обрати тариф</Link>
+        <span>Підписка</span><h2>Більше можливостей для перегляду</h2><p>Порівняй доступні тарифи та обери свій рівень доступу до каталогу.</p>
+        <Link className="btn" to="/subscription">Переглянути тарифи</Link>
       </section>
       {movies.length > 1 && <MovieRail id="new"  title="Новинки" movies={byYear.slice(0, 12)} />}
     </div>
