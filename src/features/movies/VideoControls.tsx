@@ -12,6 +12,7 @@ function clock(seconds: number) {
 export default function VideoControls({ media }: { media: RefObject<HTMLVideoElement | null> }) {
   const [video, setVideo] = useState<HTMLVideoElement>()
   const [state, set] = useState({time:0, duration:0, paused:true, muted:false, rate:1})
+  const [panel, show] = useState<''|'Налаштування'|'Швидкість'|'Якість'|'Субтитри'>('')
   const [error, report] = useState('')
   useEffect(() => {
     const v = media.current
@@ -49,6 +50,19 @@ export default function VideoControls({ media }: { media: RefObject<HTMLVideoEle
       }
     } catch { report('Браузер не дозволив повноекранний режим.') }
   }
+  const tracks = Array.from(video.textTracks).filter(t => t.kind === 'captions' || t.kind === 'subtitles')
+  const quality = video.videoHeight ? video.videoHeight+'p' : 'Авто'
+  const captions = (index: number) => {
+    tracks.forEach((track,i) => { track.mode = i === index ? 'showing' : 'disabled' })
+    show('')
+  }
+  const picture = async () => {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture()
+      else await video.requestPictureInPicture()
+      show('')
+    } catch { report('Режим «Картинка в картинці» недоступний.') }
+  }
   return <>
     {state.paused && <button className="video-start" aria-label="Продовжити перегляд" onClick={play}>▶</button>}
     {error && <span role="alert">{error}</span>}
@@ -63,9 +77,29 @@ export default function VideoControls({ media }: { media: RefObject<HTMLVideoEle
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path d={state.muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14'}/></svg>
       </button>
       <span>{clock(state.time)} / {clock(state.duration)}</span>
-      <select aria-label="Швидкість" value={state.rate} onChange={e => {configure(video,{ playbackRate: Number(e.target.value) })}}>
-        {[0.5,0.75,1,1.25,1.5,1.75,2].map(n=><option key={n} value={n}>{n}×</option>)}
-      </select>
+      <div className="player-menu" onKeyDown={e => { if(e.key==='Escape') show('') }}
+        onBlur={e => { if(!e.currentTarget.contains(e.relatedTarget)) show('') }}>
+        <button aria-label="Налаштування" aria-expanded={!!panel} onClick={() => show(panel?'':'Налаштування')}>
+          <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l.8 2.6 2 .9 2.6-.9 2 3.5-1.9 2v3.8l1.9 2-2 3.5-2.6-.9-2 .9L14 22h-4l-.8-2.6-2-.9-2.6.9-2-3.5 1.9-2v-3.8l-1.9-2 2-3.5 2.6.9 2-.9Z"/></svg>
+        </button>
+        {panel && <div className="player-popup" data-panel={panel} role="group" aria-label={panel}>
+          {panel!=='Налаштування' && <button onClick={()=>show('Налаштування')}>‹ {panel}</button>}
+          {panel==='Налаштування' && <>
+            <button onClick={()=>show('Якість')}>Якість <b>{quality} ›</b></button>
+            <button onClick={()=>show('Швидкість')}>Швидкість <b>{state.rate}× ›</b></button>
+            <button onClick={()=>show('Субтитри')}>Субтитри <b>{tracks.find(t=>t.mode==='showing')?.language || 'Вимк.'} ›</b></button>
+          </>}
+          {panel==='Швидкість' && [0.5,0.75,1,1.25,1.5,2].map(n=><button key={n} aria-pressed={state.rate===n} onClick={()=>{configure(video,{playbackRate:n});show('')}}>{n+'×'}</button>)}
+          {panel==='Якість' && <button aria-pressed="true" onClick={()=>show('')}>Оригінал · {quality}</button>}
+          {panel==='Субтитри' && (tracks.length ? <>
+            <button aria-pressed={!tracks.some(t=>t.mode==='showing')} onClick={()=>captions(-1)}>Вимкнено</button>
+            {tracks.map((t,i)=><button key={i} aria-pressed={t.mode==='showing'} onClick={()=>captions(i)}>{t.label||t.language||'Доріжка '+(i+1)}</button>)}
+          </> : <p>Для цього відео немає субтитрів.</p>)}
+        </div>}
+      </div>
+      {document.pictureInPictureEnabled && <button className="pip" aria-label="Картинка в картинці" onClick={picture}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1"/></svg>
+      </button>}
       <button aria-label="Повноекранний режим" onClick={fullscreen}>⛶</button>
     </div>
   </>

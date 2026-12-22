@@ -1,0 +1,40 @@
+.share h1{font:500 32px/40px var(--font-display)}
+.share-progress{margin:15px 0 30px;display:flex;justify-content:space-between;gap:10px;align-items:end}
+.share-progress h2{font:500 24px/29px var(--font-body);color:#aaa5c0}
+.share-progress>div{text-align:right;width:32.26%;font:500 14px/17px var(--font-body)}
+.share-progress>div>div{margin-top:15px;display:flex;gap:15px}
+.share-progress i{height:5px;flex:1;border-radius:5px;background:var(--gradient-button)}
+.share-progress i[data-on=false]{background:#fff6}
+.share-layout{display:grid;grid-template-columns:minmax(0,848fr) minmax(0,412fr);gap:20px;align-items:start}
+.share-search{display:flex;gap:12px;align-items:center;margin-bottom:30px}
+.share-search button,.queue-row button{border:0;border-radius:20px;font:500 14px/17px var(--font-body);background:#ffffff1a;color:inherit;cursor:pointer;min-height:41px;padding:10px 14px}
+.share-search button[aria-pressed=true]{background:var(--gradient-button)}
+.share-search input{height:41px;min-height:41px;max-width:410px;flex:1;margin-left:auto}
+.share-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 20px}
+.share-grid button{padding:0;color:inherit;text-align:left;border:0;cursor:pointer}
+.share-grid button[aria-pressed=true]{outline:2px solid #66fff5}
+.share-grid button[aria-pressed=true]::after{content:'✓';position:absolute;right:12px;top:12px;background:#66fff5;color:#12103d;border-radius:50%;padding:4px 8px}
+.share-layout>aside,.invite-form{border-radius:12px;background:#ffffff1a;display:flex;flex-direction:column;min-height:675px;padding:30px;gap:15px;font:500 14px/17px var(--font-body)}
+.share-layout>aside>strong{font:500 16px/20px var(--font-display);padding-bottom:22px;border-bottom:1px solid #fff3}
+.share-empty{margin:auto;display:grid;justify-items:center;text-align:center;gap:22px;color:#fff9}
+.share-layout footer{margin-top:auto;display:grid;gap:12px}
+.share :is(.catalog-sort,.btn),.invite-form :is(.catalog-sort,.btn){width:100%}
+.share .btn,.invite-form .btn{min-height:50px;font:500 16px/20px var(--font-display)}
+.queue-row{display:flex;align-items:center;gap:15px;padding:0 0 14px;border-bottom:1px solid #fff3}
+.queue-row>div{width:78px;height:98px;flex:none;overflow:hidden;border-radius:10px}
+.queue-row a{text-decoration:none;min-width:0;overflow-wrap:anywhere;flex:1;font:500 14px var(--font-display)}
+.queue-row small{display:block;margin-top:10px;font:400 14px var(--font-body)}
+.queue-row button{background:none;font-size:22px;padding:6px}
+.invite-view{display:grid;place-items:center;min-height:500px;background:linear-gradient(#0e0a2ca8,#0e0a2ca8),url('/astera/room.png') center/cover;border-radius:12px}
+.invite-form{width:min(520px,96%);min-height:auto;backdrop-filter:blur(20px);background:#211b38c9}
+.invite-form h1{font:500 24px/30px var(--font-display);text-align:center;margin-bottom:24px}
+.invite-form input{margin-top:12px}
+@media(max-width:1080px){.share-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.share-layout>aside{padding:15px}.share-search{flex-wrap:wrap}.share-search input{min-width:160px}}
+@media(max-width:760px){
+.share-layout{grid-template-columns:100%}.share h1,.invite-form h1{font-size:20px;line-height:25px;text-align:center}
+.share-progress h2{font-size:16px}.share-search{gap:6px;margin-bottom:14px}.share-search input{max-width:none;flex-basis:100%}
+.share-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.share-layout>aside{min-height:0}.queue-row{background:#fff1;padding:10px;border:0;border-radius:12px}
+.share-search button{font-size:12px;min-height:30px;padding:6px 11px}.share .btn{min-height:44px}
+.share:has(footer .btn:not(:disabled)) .share-progress{position:sticky;top:0;background:#110e36;z-index:2;padding:10px}
+}

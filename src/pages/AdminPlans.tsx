@@ -27,7 +27,13 @@ export default function AdminPlans() {
     const form = event.currentTarget
     const fields = new FormData(form)
     void run(async () => {
-      await createPlan({ title: String(fields.get('title')), description: String(fields.get('description')), price: Number(fields.get('price')) })
+      const title = String(fields.get('title')).trim()
+      const price = Number(fields.get('price'))
+      const name = title.toLocaleLowerCase('uk')
+      if (['free','basic'].includes(name) || plans.some(p => p.title.toLocaleLowerCase('uk') === name))
+        throw new Error('Тариф із такою назвою вже існує.')
+      if (plans.some(p=>p.price === price)) throw new Error('Такий розмір оплати вже є. Вкажи іншу ціну.')
+      await createPlan({ title, description: String(fields.get('description')), price })
       form.reset()
     }, 'Тариф створено.')
   }

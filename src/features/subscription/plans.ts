@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { apiClient } from '../../api/apiClient'
 import { apiError } from '../../api/apiError'
 import { useAppSelector } from '../../app/hooks'
-import { levelName, PLAN_PRICE_LABELS, resolveLevel } from './subscription.api'
+import { resolveLevel } from './subscription.api'
 
 const list = '/api/Tariff/GetAllTariffs'
 const periods = { month: 'місяць', year: 'рік', week: 'тиждень' }
@@ -14,15 +14,17 @@ export type Plan = Draft & {
 function parse(data: unknown): Plan[] {
   if (!Array.isArray(data)) throw new Error('Невідомий формат тарифів.')
   const seen = new Set<string>()
+  const names = new Set<string>()
   return data.filter(item => item?.isActive !== false).map(item => {
     const id = String(item?.id ?? '').trim()
     const title = typeof item?.title === 'string' ? item.title.trim() : ''
     const currency = String(item?.currency ?? 'USD').toUpperCase()
     const period = periods[(item?.period ?? 'month') as keyof typeof periods]
-    if (!id || seen.has(id) || !title || !Number.isFinite(item.price) || item.price < 0 ||
+    if (!id || seen.has(id) || !title || names.has(title.toLowerCase()) || !Number.isFinite(item.price) || item.price < 0 ||
         !/^[A-Z]{3}$/.test(currency) || typeof period !== 'string')
       throw new Error('Не вдалося прочитати умови тарифу.')
     seen.add(id)
+    names.add(title.toLowerCase())
     return {
       id, title, period, description: String(item.description ?? ''), price: Number(item.price),
       level: resolveLevel(item.level ?? title) ?? 0,
@@ -40,10 +42,18 @@ async function loadPlans(admin: boolean, signal: AbortSignal): Promise<Plan[]> {
     if (!axios.isAxiosError(error)) throw error
     if (!admin && [401,403].includes(error.response?.status ?? 0))
       throw new Error('Список тарифів зараз недоступний. Спробуй пізніше.', { cause: error })
-    if (admin || custom || error.response?.status !== 404) throw error
-    if (import.meta.env.VITE_TARIFF_MODE === 'dynamic') throw error
-    return [2,3].map(level => ({ title: levelName(level), level, description: '', price: 0, label: PLAN_PRICE_LABELS[level], period: 'місяць' }))
+    if (error.response?.status === 404)
+      throw new Error('Тарифи тимчасово недоступні. Спробуй оновити список.', { cause: error })
+    throw error
   }
+}
+
+export async function confirmPlan(selected: Plan) {
+  const current = (await loadPlans(false, new AbortController().signal)).find(plan => plan.id === selected.id)
+  if (!current || !current.id || current.title !== selected.title || current.price !== selected.price ||
+      current.label !== selected.label || current.period !== selected.period || current.level !== selected.level ||
+      current.description !== selected.description)
+    throw new Error('Умови тарифу змінилися. Перевір оновлений список і обери план ще раз.')
 }
 
 export function usePlans(admin = false) {
@@ -66,7 +76,8 @@ export async function createPlan({ title, description, price }: Draft) {
   if (!title.trim() || !description.trim() || !Number.isFinite(price) || price <= 0)
     throw new Error('Перевір назву, умови й ціну тарифу.')
   const { data } = await apiClient.post('/api/Tariff/CreateTariff', { title: title.trim(), description: description.trim(), price })
-  if (!data?.id) throw new Error('Сервер не підтвердив створення. Онови список перед повтором.')
+  if (!data?.id || data.title !== title.trim() || data.price !== price)
+    throw new Error('Сервер не підтвердив назву та ціну. Онови список перед повтором.')
 }
 
 export async function deletePlan(id: string) {

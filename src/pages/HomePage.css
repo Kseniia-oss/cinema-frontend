@@ -75,3 +75,14 @@ body:has(.welcome[open]){overflow:hidden}
 @media(max-width:1020px){.room-preview>div>div{gap:8px}.home-page .room-preview img{max-height:none}}
 
 @media(min-width:1301px){.home-page .room-preview>div{padding-block:12px}}
+
+@media(min-width:1300px){
+.home-page #continue{margin-top:10px}
+.home-page .promo-quests{margin-top:2px;min-height:227px}
+.home-page .promo-quests h2{font:500 24px/30px var(--font-display);max-width:550px}
+.home-page .promo-quests p{line-height:17px}
+}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference){
+.welcome[open]::after{content:'';position:fixed;inset:0;background:url('../assets/astera-logo.svg') center/min(228px,58vw) auto no-repeat,linear-gradient(145deg,#0f001c,#100d45,#010015);z-index:1;animation:welcome-logo .85s ease-out both;pointer-events:none}
+@keyframes welcome-logo{0%,72%{opacity:1}100%{opacity:0;visibility:hidden}}
+}

@@ -24,12 +24,15 @@ export function getAuthErrorMessage(error: unknown): string {
 
   const { status, data } = error.response
 
+  if (typeof data === 'string' && /^(user not found|invalid password|wrong password|incorrect password|invalid credentials)[.!]?$/i.test(data.trim()))
+    return 'Не вдалося увійти. Перевір логін і пароль.'
+
   if (status >= 500) {
     return 'Помилка на сервері. Спробуй пізніше.'
   }
 
   if (status === 401) {
-    return 'Не вдалося увійти. Перевір пошту та пароль.'
+    return 'Не вдалося увійти. Перевір логін і пароль.'
   }
 
   if (status === 403) {

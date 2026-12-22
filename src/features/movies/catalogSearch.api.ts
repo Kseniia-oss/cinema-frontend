@@ -16,6 +16,7 @@ const sorting = {
 interface SearchQuery {
   title: string
   country?: string
+  genre?: string
   yearFrom?: number
   yearTo?: number
   minRating: number
@@ -43,6 +44,7 @@ export async function searchCatalog(query: SearchQuery, signal: AbortSignal): Pr
   const params = {
     Title: query.title || undefined,
     Country: query.country || undefined,
+    Genre: query.genre || undefined,
     YearFrom: query.yearFrom,
     YearTo: query.yearTo,
     MinRating: query.minRating || undefined,

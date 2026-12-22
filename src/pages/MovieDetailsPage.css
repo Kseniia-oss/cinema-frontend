@@ -58,15 +58,13 @@
 .video-stage{position:relative;isolation:isolate;background:#000;border-radius:12px;overflow:hidden}
 .video-stage video{display:block;cursor:pointer}
 .video-stage:fullscreen video{height:100%;width:100%}
-.video-stage button,.video-stage select{display:grid;place-items:center;cursor:pointer;background:#ffffff16;border:none;border-radius:50%;color:#fff;width:38px;height:38px;font-size:20px;padding:0}
+.video-stage button{display:grid;place-items:center;cursor:pointer;background:#ffffff16;border:none;border-radius:50%;color:#fff;width:38px;height:38px;font-size:20px;padding:0}
 .video-stage button:hover{background:var(--gradient-button);color:#66fff5}
 .video-stage .video-start{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:84px;width:84px;font-size:32px;backdrop-filter:blur(8px)}
 .video-stage [role=alert]{position:absolute;bottom:25%;left:5%;background:#0009;padding:10px}
 .video-controls{position:absolute;bottom:0;inset-inline:0;padding:18px;display:flex;gap:10px;align-items:center;background:linear-gradient(transparent,#000c)}
 .video-controls input{position:absolute;width:calc(100% - 36px);top:0;margin:0;appearance:none;height:4px;border-radius:9px;accent-color:#fff;cursor:pointer}
 .video-controls input::-webkit-slider-thumb{appearance:none;width:10px;height:10px;background:white;border-radius:50%}
-.video-controls select{width:auto;border-radius:16px;font-size:13px;padding:0 6px;margin-left:auto}
-.video-controls option{background:#18112e}
 .video-controls span{font-size:12px;background:#ffffff18;padding:6px;border-radius:14px}
 .details-media:has(.cast-list){padding:0;background:none;border:0}
 .details-media:has(.cast-list) h2{font:500 32px/40px var(--font-display);margin-bottom:30px}
@@ -83,7 +81,6 @@
 .video-controls{padding:8px;gap:3px}
 .video-controls input{width:calc(100% - 16px)}
 .video-controls button{width:27px;height:27px;font-size:16px}.video-controls span{font-size:10px;padding:2px}
-.video-controls select{font-size:10px;padding:0;height:26px}
 .details-page .cast-list li{width:90px}.cast-name{font-size:9px;gap:6px}.cast-name span{font-size:17px}
 .details-page .cast-role{display:none}.details-page .cast-list{gap:10px}
 .details-page .room-preview h2{font-size:12px}.details-page .room-preview p{display:none}
@@ -101,3 +98,51 @@
 .details-page .promo-review p{font-size:11px}.details-page .promo-review .btn{min-height:35px;font-size:11px;padding-inline:12px}
 }
 @media(min-width:1301px){.home-page .room-preview>div{padding-block:12px}.details-page .room-preview p{margin-block:10px}.details-page .room-preview>div{padding:14px 20px}}
+
+.details-page .promo-review{background-image:url('/astera/opinion0.webp');background-size:140% auto;background-position:64% 0}
+.details-page .promo-review h2{font:500 24px/30px var(--font-display)}
+.film-circle-actions{position:absolute;right:0;top:254px;display:grid;gap:15px}
+.film-circle-actions :is(button,a){display:grid;place-items:center;width:60px;height:60px;border:0;border-radius:50%;color:#fffaf5;background:#ffffff1a;backdrop-filter:blur(15px);cursor:pointer}
+.film-circle-actions svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.8}
+.film-circle-actions :is(a,button):hover{background:#5d015c}
+.details-page:not(.watching) .details-info{padding-right:70px}
+.cast-name img{position:absolute;inset:0;width:100%;height:100%;z-index:-1;object-fit:cover;mask-image:linear-gradient(#000 32%,transparent)}
+.cast-list li:has(img){position:relative;isolation:isolate;align-content:end;padding-bottom:15px}
+.film-reviews{scroll-margin-top:100px;margin-top:60px}
+.film-reviews .glass{margin-top:30px;display:grid;gap:24px;padding:30px;background:#ffffff0d;border:0}
+.film-reviews article{background:#ffffff0d;border-radius:12px;padding:15px;display:grid;grid-template-columns:40px 1fr;gap:10px;font-size:14px;overflow-wrap:anywhere}
+.film-reviews article b{display:grid;place-items:center;height:40px;border-radius:50%;background:var(--gradient-button)}
+.film-reviews article button,.film-reviews form div:first-child button{border:0;background:none;color:inherit;cursor:pointer;padding:6px 12px 6px 0}
+.film-reviews article button:hover{color:#66fff5}
+.film-reviews form div:first-child button{font-size:24px;color:#ffffff5c}
+.film-reviews form div:first-child [data-filled=true]{color:#ffc354}
+.film-reviews time{float:right;color:#d6cfe3}
+.review-compose{display:flex;gap:15px;align-items:center;margin-top:14px}
+.review-compose input{background:#ffffff1a;height:44px;border-radius:12px;border:none;color:inherit;min-width:0;flex:1;padding:12px;font:500 14px var(--font-body)}
+.review-compose .btn{border-radius:50%;width:40px;height:40px;padding:0}
+.film-reviews small{opacity:.75}
+@media(max-width:760px){
+.details-page:not(.watching) .details-info{padding:0}
+.film-reviews{margin-top:0}.film-reviews .glass{margin-top:16px;padding:12px;gap:16px}
+.film-reviews time{display:block;float:none}
+.film-circle-actions{top:60px;gap:8px}.film-circle-actions :is(button,a){width:36px;height:36px}
+.details-page .promo-review{background-size:cover;background-position:45% center}
+.details-page .promo-review h2{font:500 14px/18px var(--font-display)}
+}
+
+.player-menu{margin-left:auto}
+.player-popup{position:absolute;bottom:100%;right:18px;padding:15px;display:grid;gap:10px;width:min(250px,94%);border-radius:12px;background:#211739ef;box-shadow:inset 0 0 0 1px #5d015c;backdrop-filter:blur(20px);font:500 14px var(--font-body);overflow:auto;max-height:min(50vh,340px)}
+.video-stage .player-popup button{width:100%;height:17px;border-radius:8px;padding:0 1px;display:flex;justify-content:space-between;align-items:center;font:inherit;background:none}
+.video-stage .player-popup button:hover{background:#ffffff20}
+.player-popup b{font:400 13px var(--font-body);color:#fffa}
+.video-stage .player-popup [aria-pressed]{gap:5px;justify-content:flex-start}
+.player-popup [aria-pressed]::before{content:'';width:16px;height:16px;border-radius:50%;background:#ffffff66}
+.player-popup [aria-pressed=true]::before{background:#66fff5;box-shadow:inset 0 0 0 4px #fffaf5}
+.video-stage .player-popup [aria-pressed=true],.player-popup:not([data-panel="Налаштування"]) button:first-child{color:#66fff5}
+.player-popup:not([data-panel="Налаштування"]) button:first-child{margin-bottom:5px}
+.player-popup[data-panel="Налаштування"]{gap:16px}
+.player-popup[data-panel="Швидкість"]{gap:10px}
+@media(max-width:380px){.video-stage .pip{display:none}}
+.video-stage{container-type:inline-size}
+@container(max-width:650px){.player-popup{max-height:calc(56cqw - 55px);right:8px;padding:6px;font-size:12px}}
+@media(min-width:1300px){.details-page:not(.watching) .details-actions{position:relative;top:3px}}

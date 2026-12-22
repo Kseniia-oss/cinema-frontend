@@ -17,7 +17,7 @@
 .feature-mobile{display:block;position:relative;isolation:isolate;border-radius:12px;overflow:hidden;height:clamp(280px,76.336vw,390px)}
 .feature-mobile>.poster-img,.feature-mobile>.poster-fallback{position:absolute;inset:0}
 .feature-copy{position:absolute;inset:0;padding:16px 16px 20px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(transparent 25%,#000c)}
-.feature-copy h1{font:600 14px/18px var(--font-display)}
+.feature-copy h1{font:600 14px/18px var(--font-display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .feature-copy p{margin:4px 0 10px;font-size:12px}
 .feature-copy>div{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .feature-copy .btn{min-height:42px;padding:6px 8px;font:500 12px var(--font-display);background:var(--gradient-button-mobile)}
@@ -26,4 +26,5 @@
 .feature-hero .rail-arrow--prev{left:6px}.feature-hero .rail-arrow--next{right:6px}
 }
 
-@media(max-width:760px){.feature-hero .desktop-arrows{display:none}}
+@media(max-width:760px){.feature-hero .desktop-arrows{display:none}.feature-copy .btn svg{margin-left:8px}.feature-mobile{touch-action:pan-y pinch-zoom}
+@media(hover:none){.feature-hero .rail-arrow:not(:focus-visible){opacity:0;pointer-events:none}}}

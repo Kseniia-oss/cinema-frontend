@@ -4,10 +4,11 @@ import { apiClient } from '../../api/apiClient'
 
 interface Props {
   movieId: string
+  initial?:File
 }
 
-export default function MovieVideoUpload({ movieId }: Props) {
-  const [file, setFile] = useState<File | null>(null)
+export default function MovieVideoUpload({ movieId,initial }: Props) {
+  const [file, setFile] = useState<File | null>(initial??null)
   const [replace, setReplace] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')

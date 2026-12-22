@@ -2,9 +2,9 @@ import { apiClient } from '../../api/apiClient'
 
 const links = '/api/FilmParticipationController'
 const people = '/api/Participant'
-export interface Person { id: string; name: string; age: number | null }
+export interface Person { id: string; name: string; photo?: string; age: number | null }
 export interface Assignment { id: string; participantId: string; role: string }
-export interface FilmCastMember { id: string; name: string; roles: string[] }
+export interface FilmCastMember { id: string; name: string; photo?: string; roles: string[] }
 const text = (v: unknown) => typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : ''
 function row(v: unknown): Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Некоректний запис учасника.')
@@ -19,7 +19,7 @@ export async function readCast(filmId: string, signal?: AbortSignal) {
   const persons: Person[] = list(p.data).map(x => {
     const id = text(x.id ?? x.participantId), name = text(x.fullName ?? x.name)
     if (!id || !name) throw new Error('В учасника немає імені або ID.')
-    return { id, name, age: typeof x.age === 'number' ? x.age : null }
+    return { id, name, photo: portrait(x.photoUrl ?? x.imageUrl ?? x.avatar), age: typeof x.age === 'number' ? x.age : null }
   })
   const assignments: Assignment[] = []
   for (const x of list(l.data)) {
@@ -37,7 +37,7 @@ export async function getFilmParticipants(filmId: string): Promise<FilmCastMembe
   const { persons, assignments } = await readCast(filmId)
   const result = new Map<string, FilmCastMember>()
   for (const a of assignments) {
-    const p = result.get(a.participantId) ?? { id: a.participantId, name: persons.find(x => x.id === a.participantId)?.name ?? 'Ім’я недоступне', roles: [] }
+    const p = result.get(a.participantId) ?? { id: a.participantId, photo: persons.find(x => x.id === a.participantId)?.photo, name: persons.find(x => x.id === a.participantId)?.name ?? 'Ім’я недоступне', roles: [] }
     for (const role of a.role.split(', ')) if (!p.roles.includes(role)) p.roles.push(role)
     result.set(p.id, p)
   }
@@ -51,4 +51,8 @@ export function removeAssignment(id: string) { return apiClient.delete(links + '
 export function savePerson(fullName: string, age: number, id?: string) {
   const data = { fullName: fullName.trim(), age }
   return id ? apiClient.put(people + '/Update', data, { params: { id } }) : apiClient.post(people + '/Create', data)
+}
+
+export function portrait(value: unknown) {
+  return typeof value === 'string' && /^https:\/\//i.test(value) ? value : undefined
 }

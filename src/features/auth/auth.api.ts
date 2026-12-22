@@ -27,13 +27,23 @@ export async function loginWithGoogle(
   return normalizeSession(data)
 }
 
+const refreshing = new Map<string, Promise<AuthResponse>>()
+
 export async function refreshPlanSession() {
   const session = readSession()
   if (!session) throw new Error('Потрібно увійти в акаунт.')
-  const { data } = await apiClient.post('/api/Auth/refresh', { refreshToken: session.refreshToken })
-  const updated = normalizeSession(data)
-  replaceSession(session, updated)
-  return updated
+  const key = session.refreshToken
+  const current = refreshing.get(key)
+  if (current) return current
+  const request = apiClient.post('/api/Auth/refresh', { refreshToken: key }, { timeout: 20000 })
+    .then(({data}) => {
+      const updated = normalizeSession(data)
+      replaceSession(session, updated)
+      return updated
+    })
+    .finally(() => refreshing.delete(key))
+  refreshing.set(key, request)
+  return request
 }
 
 export async function logoutUser(session: AuthResponse): Promise<void> {

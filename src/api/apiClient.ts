@@ -1,7 +1,9 @@
 import axios from 'axios'
 import { readSession } from '../features/auth/auth.session'
 
-export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim() || 'https://cinemaproject-bcg8hrafhhcjbwad.norwayeast-01.azurewebsites.net').replace(/\/api\/?$/i, '') || '/'
+const azure = 'https://cinemaproject-bcg8hrafhhcjbwad.norwayeast-01.azurewebsites.net'
+const server = (import.meta.env.VITE_API_BASE_URL?.trim() || azure).replace(/\/api\/?$/i, '').replace(/\/$/, '') || '/'
+export const apiBaseUrl = import.meta.env.DEV && server === azure ? '/' : server
 
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,

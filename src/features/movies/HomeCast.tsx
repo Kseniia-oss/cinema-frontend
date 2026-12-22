@@ -1,3 +1,4 @@
+import { portrait } from './participants.api'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { apiClient } from '../../api/apiClient'
@@ -27,7 +28,7 @@ export default function HomeCast({movies,directory=false}:{movies:ApiMovie[];dir
         const result=new Map<string,Entry>()
         for(const p of a.data){
           const id=String(p?.id??p?.participantId??'')
-          if(id&&typeof p?.fullName==='string'&&p.fullName.trim()) result.set(id,{id,name:p.fullName.trim(),films:[],bio:typeof p.biography==='string'?p.biography:''})
+          if(id&&typeof p?.fullName==='string'&&p.fullName.trim()) result.set(id,{id,name:p.fullName.trim(),photo:portrait(p.photoUrl ?? p.imageUrl ?? p.avatar),films:[],bio:typeof p.biography==='string'?p.biography:''})
         }
         for(const link of b.data){
           const p=result.get(String(link?.participantId??link?.participant?.id))

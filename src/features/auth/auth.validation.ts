@@ -7,9 +7,7 @@ export function validateLogin(
   const errors: FormikErrors<LoginFormValues> = {}
 
   if (!values.email.trim()) {
-    errors.email = 'Введи електронну пошту'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-    errors.email = 'Введи коректну адресу електронної пошти'
+    errors.email = 'Введи пошту або ім’я користувача'
   }
 
   if (!values.password) {

@@ -48,7 +48,7 @@ function CastSection({ movieId }: { movieId: string }) {
         <ul className="cast-list">
           {state.people.map((person) => (
             <li key={person.id}>
-              <Link to={'/actors/' + encodeURIComponent(person.id)} className="cast-name"><span>{person.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</span>{person.name}</Link>
+              <Link to={'/actors/' + encodeURIComponent(person.id)} className="cast-name">{person.photo?<img src={person.photo} alt=""/>:<span>{person.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</span>}{person.name}</Link>
               <span className="cast-role">
                 {person.roles.length > 0 ? person.roles.join(', ') : 'Роль не вказано'}
               </span>

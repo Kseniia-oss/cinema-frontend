@@ -67,7 +67,7 @@
 
 .account-page{padding-top:0}
 .profile-avatar{overflow:hidden;width:78px;height:78px}
-.profile-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-avatar img:not(.earned-frame){width:100%;height:100%;object-fit:cover}
 .profile-tools{display:grid;grid-template-columns:1fr 1fr;width:min(520px,100%);gap:10px}
 .profile-tools a{display:grid;place-items:center;color:inherit;text-decoration:none;background:#ffffff1a;min-height:44px;border-radius:12px}
 .subscription-card.glass{border-radius:12px;background-color:#ffffff12}
@@ -158,7 +158,7 @@
 .plans-heading p{font-size:14px;opacity:.75}
 @media(max-width:760px){.app-layout:has(.plans-view) .site-header{display:none}.plans-heading{flex-direction:column;gap:10px}}
 .account-cover .account-id{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);grid-template-rows:162px 1fr;gap:30px 23px;padding:15px}
-.account-id .profile-avatar{width:100%}
+.account-id .profile-avatar{width:100%;position:relative;overflow:visible}
 .account-portrait{display:grid;justify-items:center;align-self:start}
 .account-id .account-portrait a{position:relative;margin-top:-21px;border-radius:12px;padding:8px 16px;max-width:100%;font:500 14px/17px var(--font-display)}
 .account-copy{align-self:center;min-width:0;padding-right:30px}
@@ -202,3 +202,18 @@
 }
 @media(min-width:1200px){.account-counters{position:relative;bottom:2px}}
 @media(max-width:760px){.account-id .account-portrait a{padding-inline:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px}}
+
+.plan-tile[data-current=true]>.btn{background:var(--gradient-button);color:#fffaf5}
+.plan-tile>p:nth-of-type(2){min-height:34px}
+.plan-tile li{padding-left:24px;min-height:17px}
+.plan-tile li::before{width:16px;height:16px;content:'';background:#ffb533;clip-path:polygon(50% 0,62% 35%,100% 38%,71% 61%,80% 100%,50% 77%,20% 100%,29% 61%,0 38%,38% 35%)}
+@media(min-width:1101px){
+.plans-promo{min-height:169px;padding:30px 25px;gap:30px}
+.plans-promo div{max-width:510px}
+.plans-promo a{width:272px}
+.plan-tile>p:first-child{margin-left:-2px}
+}
+
+.plan-recovery{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.plan-recovery p{flex:1 1 100%;line-height:1.55}
+.plan-recovery .btn{min-height:44px;font-size:14px}

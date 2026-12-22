@@ -1,5 +1,5 @@
 import { resolveLevel } from '../subscription/subscription.api'
-import { apiClient } from '../../api/apiClient'
+import { apiBaseUrl, apiClient } from '../../api/apiClient'
 
 export interface FilmInput {
   title: string
@@ -14,7 +14,7 @@ export interface FilmInput {
 
 export interface ApiMovie extends FilmInput {
   id: string
-  contentType?: string
+  contentType: string
   duration?: string
   durationSeconds?: number
   country?: string
@@ -24,10 +24,13 @@ export interface ApiMovie extends FilmInput {
   planId?: string
   planTitle?: string
   isPaid: boolean
+  hasVideo?: boolean
   hasPoster?: boolean
 
   createdAt: string | null
 }
+
+const contentNames:Record<string,string>={film:'Фільми',movie:'Фільми',series:'Серіали',show:'ТВ-шоу',podcast:'Подкасти',animation:'Анімації',cartoon:'Мультфільми',musical:'Мюзикли'}
 
 export function parseFilm(data: unknown): ApiMovie {
   if (!data || typeof data !== 'object') {
@@ -66,20 +69,33 @@ export function parseFilm(data: unknown): ApiMovie {
   const tariff = required && typeof required === 'object' ? required as Record<string,unknown> : null
   const planTitle = typeof tariff?.title === 'string' ? tariff.title.trim() : undefined
   const planId = typeof tariff?.id === 'string' ? tariff.id : undefined
-  const subscriptionLevel = required == null || required === 0 ? 1 : resolveLevel(tariff ? tariff.level ?? planTitle : required) ?? 0
+  const subscriptionLevel = resolveLevel(tariff ? tariff.level ?? planTitle : required) ?? 0
   return {
-    contentType: typeof film.contentType === 'string' ? film.contentType : 'Фільми',
+    contentType: typeof film.contentType === 'string' && film.contentType.trim() ? contentNames[film.contentType.trim().toLowerCase()] || film.contentType.trim() : 'Фільми',
     country: typeof film.country === 'string' ? film.country : undefined,
     durationSeconds: typeof film.duration === 'number' && film.duration > 0 ? film.duration : undefined,
     duration: typeof film.duration === 'number' && film.duration > 0
-      ? Math.max(1, Math.round(film.duration / 60)) + ' хв' : undefined,
+      ? film.duration < 60 ? 'менше 1 хв' : Math.round(film.duration / 60) + ' хв' : undefined,
+    hasVideo: "videoBlobPath" in film ? Boolean(film.videoBlobPath) : undefined,
     hasPoster: "posterBlobPath" in film ? Boolean(film.posterBlobPath || film.posterExtension || film.posterUrl) : undefined,
-    genres, createdAt, planId, planTitle, subscriptionLevel, isPaid: subscriptionLevel !== 1,
+    genre: typeof film.genre === 'string' ? film.genre : undefined, genres, createdAt, planId, planTitle, subscriptionLevel, isPaid: subscriptionLevel !== 1,
     id: String(film.id),
     title: film.title ?? '',
     description: prefix ? raw.slice(prefix[0].length) : raw,
     year: film.year,
     rating: film.rating ?? null,
+  }
+}
+
+const snapshotKey = 'astera.catalog.v1:' + apiBaseUrl
+
+export function cachedMovies(): ApiMovie[] {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(snapshotKey) || 'null')
+    if (!cached || !Array.isArray(cached.list) || !(Date.now()-cached.at < 86400000)) return []
+    return cached.list.map(parseFilm)
+  } catch {
+    return []
   }
 }
 
@@ -90,7 +106,17 @@ export async function getMovies(): Promise<ApiMovie[]> {
     throw new Error('Сервер повернув невідомий формат каталогу.')
   }
 
-  return data.map(parseFilm)
+  const movies = data.map(parseFilm)
+  try {
+    const list = movies.map(({id,title,description,year,rating,genres,genre,country,durationSeconds,subscriptionLevel,planId,planTitle,contentType})=>({
+      id,title,description,year,rating,genres,genre,country,duration:durationSeconds,contentType,
+      requiredSubscription: planId ? {id:planId,title:planTitle,level:subscriptionLevel || undefined} : subscriptionLevel,
+    }))
+    sessionStorage.setItem(snapshotKey, JSON.stringify({list,at:Date.now()}))
+  } catch {
+    return movies
+  }
+  return movies
 }
 
 export async function getMovie(id: string): Promise<ApiMovie> {
@@ -108,16 +134,25 @@ export async function getMovie(id: string): Promise<ApiMovie> {
 }
 
 export async function createMovie(input: FilmInput): Promise<void> {
-  await apiClient.post('/api/Film/Create', input)
+  const { data } = await apiClient.post('/api/Film/Create', input)
+  verifyFilm(data, input)
 }
 
 export async function updateMovie(
   id: string,
   input: FilmInput,
 ): Promise<void> {
-  await apiClient.put('/api/Film/Update', input, {
+  const { data } = await apiClient.put('/api/Film/Update', input, {
     params: { id },
   })
+  verifyFilm(data, input, id)
+}
+
+function verifyFilm(data: unknown, input: FilmInput, id?: string) {
+  if (!data || typeof data !== 'object') throw new Error('Немає підтвердження збереження. Перевір каталог перед повтором.')
+  const movie = parseFilm(data)
+  if ((id && movie.id !== id) || (input.requiredSubscription != null && movie.subscriptionLevel !== input.requiredSubscription))
+    throw new Error('Сервер не підтвердив вибраний тариф. Перевір фільм у каталозі, перш ніж повторювати дію.')
 }
 
 export async function deleteMovie(id: string): Promise<void> {

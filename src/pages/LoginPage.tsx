@@ -36,8 +36,8 @@ export default function LoginPage() {
       >
         <AuthField
           name="email"
-          type="email"
-          placeholder="Електронна пошта"
+          type="text"
+          placeholder="Пошта або ім’я користувача"
           autoComplete="username"
           value={formik.values.email}
           error={error('email')}

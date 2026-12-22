@@ -71,7 +71,7 @@ export default function FavoritesPage({recommended=false}:{recommended?:boolean}
         </div>
       ) : (
         <>
-          <div className="catalog-toolbar favorites-tools"><Types value={content} onChange={t=>{pageTo(1);setContent(t)}}/>{!recommended && <label className="catalog-search"><img width="18" src="/astera/search.svg" alt=""/><input type="search" value={query} aria-label="Пошук в обраному" placeholder="Пошук" onChange={e => {pageTo(1);search(e.target.value)}} /></label>}
+          <div className="catalog-toolbar favorites-tools"><Types types={[...new Set(movies.map(m=>m.contentType))]} value={content} onChange={t=>{pageTo(1);setContent(t)}}/>{!recommended && <label className="catalog-search"><img width="18" src="/astera/search.svg" alt=""/><input type="search" value={query} aria-label="Пошук в обраному" placeholder="Пошук" onChange={e => {pageTo(1);search(e.target.value)}} /></label>}
             {!recommended && <button type="button" className="saved-filter" aria-label="Фільтри" aria-pressed={filtering} onClick={() => filters.current?.showModal()}><img width="18" src="/astera/filter.svg" alt=""/></button>}
             <select className="catalog-sort"  value={sort} aria-label="Сортування" onChange={e=>{pageTo(1);setSort(e.target.value)}}>
               <option value="">{recommended?'Для тебе':'За додаванням'}</option><option value="rating">За популярністю</option><option value="year">За роком</option><option value="title">За назвою</option>

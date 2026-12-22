@@ -1,47 +1,57 @@
 import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
-import { clearSession } from './auth.session'
-import { sessionEnded } from './authSlice'
+import { readSession } from './auth.session'
+import { sessionEnded, sessionStarted } from './authSlice'
+import { refreshPlanSession } from './auth.api'
 
 export function useSessionExpiry() {
   const dispatch = useAppDispatch()
-  const expiration = useAppSelector(
-    (state) => state.auth.session?.expiration,
-  )
-
+  const session = useAppSelector(s => s.auth.session)
   useEffect(() => {
-    if (!expiration) return
-
-    const expiresAt = Date.parse(expiration)
-    let timer: ReturnType<typeof setTimeout> | undefined
-
-    function checkExpiration() {
-      if (timer) clearTimeout(timer)
-
-      const remaining = expiresAt - Date.now()
-
-      if (!Number.isFinite(remaining) || remaining <= 0) {
-        clearSession()
+    if (!session) return
+    let stopped = false
+    let busy = false
+    let retryAt = Date.parse(session.expiration) - Date.now() < 60000 ? Date.now() + 1500 : 0
+    let timer: number
+    const check = async () => {
+      if (busy || stopped) return
+      window.clearTimeout(timer)
+      const saved = readSession()
+      if (!saved || saved.email !== session.email) {
         dispatch(sessionEnded())
         return
       }
-
-      timer = setTimeout(
-        checkExpiration,
-        Math.min(remaining, 2_147_483_647),
-      )
+      if (saved.accessToken !== session.accessToken || saved.refreshToken !== session.refreshToken) {
+        dispatch(sessionStarted(saved))
+        return
+      }
+      const remaining = Date.parse(saved.expiration) - Date.now()
+      const delay = Math.max(remaining - 60000, retryAt - Date.now())
+      if (delay > 0 || document.hidden) {
+        timer = window.setTimeout(check, Math.min(2147483647, remaining, document.hidden ? remaining : delay))
+        return
+      }
+      busy = true
+      try {
+        const next = await refreshPlanSession()
+        if (!stopped && readSession()?.refreshToken === next.refreshToken) dispatch(sessionStarted(next))
+      } catch {
+        retryAt = Date.now() + 25000
+        if (!stopped) timer = window.setTimeout(check, Math.min(25000, remaining))
+      } finally {
+        busy = false
+      }
     }
-
-    checkExpiration()
-
-    window.addEventListener('focus', checkExpiration)
-    document.addEventListener('visibilitychange', checkExpiration)
-
+    void check()
+    window.addEventListener('storage', check)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
     return () => {
-      if (timer) clearTimeout(timer)
-
-      window.removeEventListener('focus', checkExpiration)
-      document.removeEventListener('visibilitychange', checkExpiration)
+      stopped = true
+      clearTimeout(timer)
+      window.removeEventListener('storage', check)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
     }
-  }, [dispatch, expiration])
+  }, [dispatch, session])
 }
