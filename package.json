@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "check:azure": "node scripts/check-azure.mjs"
+    "lint": "eslint ."
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.3.0",

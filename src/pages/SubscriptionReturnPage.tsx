@@ -9,6 +9,7 @@ import './SubscriptionPage.css'
 
 const copy = {
   pending: ['Підтверджуємо оплату…','Чекаємо на відповідь сервера. Не оплачуй повторно.'],
+  refreshFailed: ['Тариф активний, але права не оновлено','Не повторюй оплату. Онови доступ або увійди ще раз.'],
   confirmed: ['Оплату підтверджено','Тариф активний.'],
   cancelled: ['Оплату скасовано','Оформлення не завершено. Перевір свій тариф у профілі.'],
   failed: ['Оплата не пройшла','Перевір спосіб оплати. Попередній тариф не змінено.'],
@@ -40,8 +41,13 @@ function Result({ id, cancel }: { id: string; cancel: boolean }) {
         if (!active) return
         if (outcome === 'failed') setPhase('failed')
         else if (outcome !== 'pending') {
-          const updated = await refreshPlanSession()
-          dispatch(sessionStarted(updated))
+          try {
+            const updated = await refreshPlanSession()
+            dispatch(sessionStarted(updated))
+          } catch {
+            if (active) setPhase('refreshFailed')
+            return
+          }
           if (!active) return
           setInfo(outcome.planName + (outcome.paidUntil ? ' · до ' + formatDate(outcome.paidUntil) : ''))
           setPhase('confirmed')
@@ -58,7 +64,7 @@ function Result({ id, cancel }: { id: string; cancel: boolean }) {
     <h1>{copy[phase][0]}</h1><p>{info || copy[phase][1]}</p>
     {phase === 'confirmed' && <Link className="btn" to={film ? '/movies/' + film + '?play=1' : '/catalog'}>{film ? 'Повернутися до фільму' : 'До каталогу'}</Link>}
     {(phase === 'failed' || phase === 'cancelled') && <Link className="btn" to={'/subscription?level=' + (order?.level || 2) + (film ? '&film=' + film : '')}>Повернутися до тарифів</Link>}
-    {(phase === 'timeout' || phase === 'error') && <button className="btn" onClick={() => { setPhase('pending'); setRound(n => n+1) }}>Перевірити ще раз</button>}
+    {(phase === 'timeout' || phase === 'error' || phase === 'refreshFailed') && <button className="btn" onClick={() => { setPhase('pending'); setRound(n => n+1) }}>Перевірити ще раз</button>}
     <Link to="/profile">Мій профіль</Link>
   </div></section>
 }

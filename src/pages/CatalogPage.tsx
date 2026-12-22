@@ -5,9 +5,7 @@ import MovieCard from '../components/MovieCard'
 import Pagination from '../components/Pagination'
 import './CatalogPage.css'
 
-const types = ['Фільми']
-
-export function Types({value,onChange}:{value:string;onChange:(type:string)=>void}) {
+export function Types({value,onChange,types}:{value:string;onChange:(type:string)=>void;types:string[]}) {
   return <div className="type-chips">{['',...types].map(t=><button key={t} type="button" aria-pressed={t===value} onClick={()=>onChange(t)}>{t||'Усі'}</button>)}</div>
 }
 
@@ -17,6 +15,7 @@ export default function CatalogPage() {
   const [open, setOpen] = useState(false)
   const catalog = useCatalog()
   const genres = catalog.genres
+  const types = catalog.types
   const { movies, isLoading, error, retryLoading } = catalog
 
   return (
@@ -104,7 +103,7 @@ export default function CatalogPage() {
               </svg>
               <input
                 type="search"
-                maxLength={250} placeholder="Пошук"
+                maxLength={250} placeholder="Пошук за назвою.."
                 aria-label="Пошук за назвою"
                 value={catalog.query}
                 onChange={(event) => catalog.setQuery(event.target.value)}
@@ -123,7 +122,8 @@ export default function CatalogPage() {
             </select>
             <button type="button" aria-label="Фільтри" className="mobile-filter" aria-expanded={open} aria-controls="filter-panel" onClick={()=>setOpen(!open)}><img src="/astera/filter.svg" alt=""/></button>
           </div>
-          <Types value={catalog.content} onChange={catalog.setContent}/>
+          <Types types={types} value={catalog.content} onChange={catalog.setContent}/>
+          {catalog.notice && <p role="status">{catalog.notice} <button type="button" className="btn" onClick={retryLoading}>Оновити каталог</button></p>}
           {catalog.invalidYear ? (
             <div className="state-box" role="status">Введи рік із чотирьох цифр.</div>
           ) : isLoading ? (
@@ -141,7 +141,7 @@ export default function CatalogPage() {
             </div>
           ) : catalog.total === 0 ? (
             <div className="state-box" role="status">
-              <h3>Нічого не знайдено</h3>
+              <h3>{catalog.content && !catalog.types.includes(catalog.content) ? 'У розділі «'+catalog.content+'» ще немає матеріалів' : 'Нічого не знайдено'}</h3>
               <p>Спробуйте іншу назву або змініть фільтри.</p>
               <button type="button" className="btn" onClick={catalog.reset}>Скинути фільтри</button>
             </div>

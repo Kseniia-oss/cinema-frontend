@@ -15,10 +15,14 @@ const navigation = [['/catalog','Каталог'],['/recommendations','Реко�
 const shortcuts = [['/','home','Головна'],['/catalog','grid','Каталог'],['/together','room','Поділитися фільмом'],['/favorites','favorites','Обране'],['/profile','user','Профіль']]
 
 export default function MainLayout() {
+  const [night,setNight]=useState(()=>{
+    try{return localStorage.getItem('astera.dim')==='1'}catch{return false}
+  })
   const session = useAppSelector((state) => state.auth.session)
   const { handleLogout, isLoggingOut, logoutNotice } = useLogout()
   const dispatch = useAppDispatch()
   const [portalFailure, setPortalFailure] = useState('')
+  const [portalAttempt, retryPortal] = useState(0)
   const email = session?.email
   useEffect(() => {
     function reconcile() {
@@ -32,7 +36,7 @@ export default function MainLayout() {
     reconcile()
     window.addEventListener('pageshow', reconcile)
     return () => window.removeEventListener('pageshow', reconcile)
-  }, [email, dispatch])
+  }, [email, dispatch, portalAttempt])
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [query, setQuery] = useState('')
@@ -56,7 +60,7 @@ export default function MainLayout() {
   }
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return <AdminShell />
   return (
-    <div className="app-layout" data-view={pathname} data-user={session ? "member" : "guest"}>
+    <div className="app-layout" data-night={night} data-view={pathname} data-user={session ? "member" : "guest"}>
       <AsteraBackground />
       <header className="site-header">
         <div className="container header-content">
@@ -71,6 +75,15 @@ export default function MainLayout() {
           <div className="header-actions">
             <NavLink className="header-fav" to="/favorites" aria-label="Обране"><img src="/astera/heart.svg" alt="" width="24"/></NavLink>
             <NavLink className="header-group" to="/together" aria-label="Поділитися фільмом"><img src="/astera/room.svg" alt="" width="24"/></NavLink>
+            <button type="button" className="night-mode" aria-label="Приглушити фон" aria-pressed={night} onClick={()=>{
+              setNight(!night)
+              try{localStorage.setItem('astera.dim',night?'0':'1')}catch{return}
+            }}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.7 14.4A9 9 0 0 1 9.6 3.3a9 9 0 1 0 11.1 11.1Z"/>
+                <path d="m16.8 3 .8 2.3 2.4.8-2.4.8-.8 2.3-.8-2.3-2.3-.8 2.3-.8Z"/>
+              </svg>
+            </button>
             <NavLink className="header-alert" to="/notifications" aria-label="Новини та сповіщення"><img src="/astera/bell.svg" alt="" width="24"/></NavLink>
             {!session ? <Link className="header-link" to="/login">Увійти</Link> : <details ref={menu} className="profile-menu">
               <summary className="header-user" aria-label="Меню профілю">{avatar}</summary>
@@ -88,7 +101,11 @@ export default function MainLayout() {
       </header>
       <main className="main-content">
         <FavoritesSync />
-        {email && portalFailure === email && <p className="session-notice" role="alert">Не вдалося оновити права після повернення зі Stripe. Увійди повторно.</p>}
+        {email && portalFailure === email && <p className="session-notice" role="alert">Не вдалося оновити права після повернення зі Stripe. <button className="btn" onClick={()=>{
+          setPortalFailure('')
+          sessionStorage.setItem('astera.portal',email)
+          retryPortal(n=>n+1)
+        }}>Оновити доступ</button></p>}
         {logoutNotice && <p className="session-notice" role="status">{logoutNotice}</p>}
         <Outlet />
       </main>

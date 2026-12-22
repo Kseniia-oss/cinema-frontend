@@ -5,10 +5,6 @@ import { readSession } from '../auth/auth.session'
 export const LEVEL_FREE = 1, LEVEL_STANDARD = 2, LEVEL_PRO = 3
 export const LEVEL_NAMES: Record<number,string> = { 1: 'Free', 2: 'Standard', 3: 'Pro' }
 export const levelName = (level: number) => LEVEL_NAMES[level] ?? 'Невідомий тариф'
-export const PLAN_PRICE_LABELS: Record<number,string> = {
-  2: import.meta.env.VITE_PRICE_STANDARD?.trim() || '$10',
-  3: import.meta.env.VITE_PRICE_PRO?.trim() || '$15',
-}
 export function resolveLevel(value: unknown) {
   const key = String(value).trim().toLowerCase().split(/\s*\/\s*/)[0]
   if (['free','basic','базовий','1'].includes(key)) return 1
@@ -37,31 +33,58 @@ const routes = {
 function record(value: unknown): Record<string,unknown> {
   return value && typeof value === 'object' ? value as Record<string,unknown> : {}
 }
+export const isPermanent = (date: unknown) => date === '9999-12-31'
+
+export class MissingTariffError extends Error {
+  constructor(permanent = false) {
+    super(permanent
+      ? 'У профілі є безстрокова підписка, але сервер не вказав її тариф. Звернися до підтримки для відновлення даних.'
+      : 'У профілі є підписка, але її тариф не підтверджено. Онови дані або звернися до підтримки. Не оплачуй повторно.')
+  }
+}
+
+async function readSubscription(value: unknown): Promise<Subscription> {
+  const data = record(value)
+  const raw = record(data.subscription ?? data)
+  const tariff = record(raw.tariff)
+  const id = tariff.id ?? raw.tariffId ?? raw.planId
+  if (id != null && !tariff.title && !tariff.level) {
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(id)) throw new MissingTariffError(isPermanent(raw.expiryDate))
+    const { data: info } = await apiClient.get('/api/Tariff/GetTariff/' + encodeURIComponent(id))
+    if (info?.id !== id || typeof info.title !== 'string' || !info.title.trim())
+      throw new MissingTariffError(isPermanent(raw.expiryDate))
+    return parseSubscription({ ...raw, tariff: info })
+  }
+  return parseSubscription(value)
+}
+
 export function parseSubscription(value: unknown): Subscription {
   if (value === null) return NO_SUBSCRIPTION
   const data = record(value)
-  const raw = data.subscription !== undefined ? record(data.subscription) : data
-  if (data.subscription === null && !data.subscriptionLevel) return NO_SUBSCRIPTION
+  const raw = data.subscription != null ? record(data.subscription) : data
+  if (data.subscription === null && !data.subscriptionLevel && !data.tariff && !data.tariffId && !data.planId) return NO_SUBSCRIPTION
   const tariff = record(raw.tariff)
-  const plan = tariff.level ?? raw.level ?? raw.subscriptionLevel ?? raw.plan ?? raw.planName ?? raw.tier ?? tariff.title
+  const plan = tariff.level ?? tariff.title ?? raw.level ?? raw.subscriptionLevel ?? raw.plan ?? raw.planName ?? raw.tier
   const level = resolveLevel(plan)
-  const state = String(raw.paymentStatus ?? raw.status ?? raw.subscriptionStatus ?? raw.state ?? '').toLowerCase()
+  const state = String(raw.paymentStatus ?? raw.status ?? raw.subscriptionStatus ?? raw.state ?? '').trim().toLowerCase()
+  if (raw.tariff === null && isPermanent(raw.expiryDate)) throw new MissingTariffError(true)
   if (level === 1 || state === 'none') return { ...NO_SUBSCRIPTION, planName: level === 1 && typeof tariff.title === 'string' ? tariff.title : 'Free', history: history(raw.history) }
-  if (!level && !(tariff.id && tariff.title)) throw new Error('Сервер не вказав поточний тариф.')
+  if (!level && !(tariff.id && tariff.title)) throw new MissingTariffError(isPermanent(raw.expiryDate))
   const end = raw.paidUntil ?? raw.currentPeriodEnd ?? raw.subscriptionEndDate ?? raw.endDate ?? raw.expiresAt ?? raw.expiryDate
+  if (end != null && (typeof end !== 'string' || !Number.isFinite(Date.parse(end)))) throw new Error('Не вдалося перевірити дату завершення підписки.')
   const paidUntil = typeof end === 'string' && Number.isFinite(Date.parse(end)) ? end : null
   const dateOnly = paidUntil && /^\d{4}-\d{2}-\d{2}$/.test(paidUntil)
   const expired = !!paidUntil && Date.parse(paidUntil) + (dateOnly ? 86400000 : 0) <= Date.now()
-  const validPeriod = !state && !!paidUntil && raw.expiryDate === paidUntil && !expired && raw.hasAccess !== false && raw.isActive !== false
+  const validPeriod = !state && !!paidUntil && (raw.expiryDate === paidUntil || raw.paidUntil === paidUntil) && !expired && raw.hasAccess !== false && raw.isActive !== false
   const status = expired || ['canceled','cancelled','expired','inactive'].includes(state) ? 'canceled'
     : ['pending','incomplete','processing'].includes(state) ? 'pending'
     : ['past_due','failed','unpaid'].includes(state) ? 'past_due'
     : validPeriod || ['active','paid','trialing'].includes(state) || raw.hasAccess === true || raw.isActive === true ? 'active' : null
   if (!status) throw new Error('Сервер не підтвердив стан підписки.')
   const flag = raw.hasAccess ?? raw.isActive
-  const hasAccess = !expired && (typeof flag === 'boolean' ? flag : status === 'active' || (status === 'canceled' && !!paidUntil && state !== 'expired'))
+  const hasAccess = !expired && !['expired','inactive'].includes(state) && (typeof flag === 'boolean' ? flag : status === 'active' || (status === 'canceled' && !!paidUntil))
   const renewal = raw.autoRenew ?? raw.autoRenewal ?? raw.isAutoRenew
-  const autoRenew = typeof renewal === 'boolean' ? renewal
+  const autoRenew = expired || status === 'canceled' ? false : typeof renewal === 'boolean' ? renewal
     : typeof raw.cancelAtPeriodEnd === 'boolean' ? !raw.cancelAtPeriodEnd : null
   const name = tariff.title ?? raw.planName
   return { planId: String(tariff.id ?? raw.planId ?? ''), planName: typeof name === 'string' && name.trim() ? name : levelName(level ?? 0), level, status, paidUntil, autoRenew, hasAccess, history: history(raw.history) }
@@ -73,7 +96,7 @@ export async function getSubscription(): Promise<Subscription> {
   if (routes.current !== profilePath) {
     try {
       const { data, status } = await apiClient.get(routes.current)
-      return status === 204 ? NO_SUBSCRIPTION : parseSubscription(data)
+      return status === 204 ? NO_SUBSCRIPTION : readSubscription(data)
     } catch (e) {
       if (!axios.isAxiosError(e) || e.response?.status !== 404) throw e
     }
@@ -82,11 +105,16 @@ export async function getSubscription(): Promise<Subscription> {
   if (!('subscription' in record(data) || 'subscriptionLevel' in record(data))) {
     throw new Error('Сервіс підписок недоступний. Онови дані трохи пізніше.')
   }
-  return parseSubscription(data)
+  return readSubscription(data)
 }
 export function safeRedirectUrl(raw: unknown) {
   if (typeof raw !== 'string' || !raw.trim()) throw new Error('Сервер не повернув посилання на оплату.')
-  const url = new URL(raw, location.origin)
+  if (!/^https:\/\//i.test(raw.trim())) {
+    if (/already have|more expensive|upgraded successfully/i.test(raw))
+      throw new Error('Сервер не відкрив оплату. Перевір поточний тариф у профілі перед зміною плану.')
+    throw new Error('Сервіс оплати не повернув посилання Stripe. Онови профіль і перевір тариф.')
+  }
+  const url = new URL(raw)
   if (!['https://checkout.stripe.com','https://billing.stripe.com','https://invoice.stripe.com'].includes(url.origin)) throw new Error('Не вдалося перевірити адресу Stripe.')
   return url.href
 }
@@ -116,15 +144,31 @@ export function readOrder(): Order | null {
 }
 export async function startCheckout(level: number, film: string | null, quote?: Quote, planId?: string, title?: string) {
   if (quote && (!upgradeAvailable || level !== 3)) throw new Error('Перехід поки недоступний.')
-  if (planId && !quote && !title?.trim()) throw new Error('Оформлення цього тарифу поки недоступне.')
+  if (!planId || !title?.trim()) throw new Error('Оформлення цього тарифу поки недоступне.')
   if (quote && (Date.parse(quote.expiresAt) <= Date.now() || Date.parse(quote.periodEnd) <= Date.now())) throw new Error('Час дії суми минув. Онови розрахунок.')
+  if (!readSession()) throw new Error('Увійди для оформлення підписки.')
   const owner = key()
+  const latest = await getSubscription()
+  if (owner !== key()) throw new Error('Акаунт змінився. Повтори оформлення.')
+  if (isPermanent(latest.paidUntil)) throw new Error('Безстрокову підписку не потрібно оплачувати.')
+  if (quote) {
+    if (latest.status !== 'active' || !latest.hasAccess || latest.level !== 2 || !latest.paidUntil ||
+        Date.parse(latest.paidUntil) !== Date.parse(quote.periodEnd) || Date.parse(quote.expiresAt) <= Date.now())
+      throw new Error('Дані підписки змінилися. Перевір суму доплати ще раз.')
+  } else if (latest.hasAccess || ['pending','past_due','active'].includes(latest.status)) {
+    throw new Error('Профіль уже має підписку або незавершений платіж. Перевір стан перед новою оплатою.')
+  }
   const path = quote ? routes.upgrade : routes.checkout
   const body = quote ? { quoteId: quote.quoteId, planId } : null
-  const { data } = await apiClient.post(path, body, quote ? {} : { params: { level: planId ? title : level } })
+  const { data } = await apiClient.post(path, body, quote ? {} : { params: { level: title } }).catch(error => {
+    if (axios.isAxiosError(error) && (!error.response || error.response.status >= 500))
+      throw new Error('Не вдалося відкрити оплату. Перед повторною спробою перевір тариф у профілі.', { cause: error })
+    throw error
+  })
   const url = safeRedirectUrl(typeof data === 'string' ? data : data?.url ?? data?.checkoutUrl ?? data?.sessionUrl)
   if (owner !== key()) throw new Error('Акаунт змінився. Повтори оформлення.')
   const id = data?.sessionId ?? new URL(url).pathname.match(/cs_(?:test|live)_[a-zA-Z0-9]+/)?.[0] ?? null
+  if (!id && !routes.status) throw new Error('Сервер не повернув номер сесії оплати. Повтори спробу пізніше.')
   sessionStorage.setItem(owner, JSON.stringify({ film, level, id, planId, periodEnd: quote?.periodEnd, created: Date.now() }))
   return url
 }
@@ -140,7 +184,11 @@ export async function checkPayment(sessionId: string, order: Order) {
     if (['failed','cancelled','canceled','expired'].includes(data?.status)) return 'failed'
     if (!['paid','confirmed','succeeded'].includes(data?.status)) return 'pending'
   }
-  const sub = await getSubscription()
+  const sub = await getSubscription().catch(error => {
+    if (error instanceof MissingTariffError) return null
+    throw error
+  })
+  if (!sub || isPermanent(sub.paidUntil)) return 'pending'
   if ((!order.planId && sub.level !== order.level) || !sub.hasAccess || sub.status !== 'active') return 'pending'
   if (order.planId && order.planId !== sub.planId) return 'pending'
   if (order.periodEnd && (!sub.paidUntil || Date.parse(sub.paidUntil) !== Date.parse(order.periodEnd)))

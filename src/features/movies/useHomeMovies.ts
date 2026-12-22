@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { apiError } from '../../api/apiError'
-import { getMovies, type ApiMovie } from './movies.api'
+import axios from 'axios'
+import { cachedMovies, getMovies, type ApiMovie } from './movies.api'
 
-export function useHomeMovies() {
+export function useHomeMovies(allowSnapshot = false) {
+  const [notice, setNotice] = useState('')
   const [movies, setMovies] = useState<ApiMovie[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [isLoading, setIsLoading] = useState(true)
@@ -21,7 +23,12 @@ export function useHomeMovies() {
           setError('')
         }
       } catch (cause: unknown) {
-        if (active) setError(apiError(cause))
+        if (!active) return
+        const cached = allowSnapshot && axios.isAxiosError(cause) && (!cause.response || cause.response.status >= 500) ? cachedMovies() : []
+        if (cached.length) {
+          setMovies(cached)
+          setNotice('Не вдалося оновити каталог. Показано збережений список із цієї вкладки.')
+        } else setError(apiError(cause))
       } finally {
         if (active) setIsLoading(false)
       }
@@ -32,7 +39,7 @@ export function useHomeMovies() {
     return () => {
       active = false
     }
-  }, [requestNumber])
+  }, [requestNumber, allowSnapshot])
 
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase('uk-UA')
 
@@ -46,6 +53,7 @@ export function useHomeMovies() {
 
   function retryLoading() {
     setError('')
+    setNotice('')
     setIsLoading(true)
     setRequestNumber((previous) => previous + 1)
   }
@@ -55,6 +63,7 @@ export function useHomeMovies() {
     searchQuery,
     setSearchQuery,
     filteredMovies,
+    notice,
     totalMovies: movies.length,
     isLoading,
     error,

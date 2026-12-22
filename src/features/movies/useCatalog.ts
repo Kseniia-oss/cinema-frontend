@@ -45,16 +45,26 @@ export function useCatalog() {
   const range = YEAR_RANGES.find(item => item.id === yearId)
   const level = params.get('level') ?? ''
   const requestedPage = Math.min(2147483647, Math.max(1, Math.floor(Number(params.get('page')) || 1)))
-  const localFilters = Boolean(content || level || genre)
-  const remote = useCatalogResults(query, exactYear, range, minRating, sort, localFilters ? null : requestedPage, country)
-  const { movies, total, totalPages: serverPages, page: serverPage } = remote
-  const all = useHomeMovies()
+  const all = useHomeMovies(true)
+  const matching = genre ? all.movies.filter(m=>m.genres.some(g=>g.toLocaleLowerCase('uk')===genre)) : []
+  const exactGenre = matching[0]?.genre
+  const serverGenre = exactGenre && matching.every(m=>m.genre===exactGenre && m.genres.length===1) ? exactGenre : ''
+  const localFilters = Boolean(content || level || (genre && !serverGenre))
+  const remote = useCatalogResults(query, exactYear, range, minRating, sort, localFilters ? null : requestedPage, country, serverGenre)
+  const fallback = !!remote.unavailable && !all.isLoading && !all.error && all.movies.length > 0
+  const movies = fallback ? all.movies : remote.movies
+  const { total, totalPages: serverPages, page: serverPage } = remote
   const facets = all.movies.length ? all.movies : movies
   const genres = [...new Set([genre,
     ...facets.flatMap(m => m.genres.map(g=>g.trim().toLocaleLowerCase('uk')))].filter(Boolean))]
   const result = useMemo(() => {
-    if (!localFilters) return { items: movies, total, totalPages: serverPages, page: serverPage }
+    if (!localFilters && !fallback) return { items: movies, total, totalPages: serverPages, page: serverPage }
     const filtered = movies.filter((movie) => {
+      if (fallback) {
+        if (!movie.title.toLocaleLowerCase('uk').includes(query.trim().toLocaleLowerCase('uk'))) return false
+        if (exactYear ? movie.year !== Number(exactYear) : range && (movie.year < range.from || movie.year > range.to)) return false
+        if ((movie.rating ?? 0) < minRating) return false
+      }
       if (content && movie.contentType !== content) return false
       if (country && movie.country !== country) return false
       if (level && (movie.subscriptionLevel ? String(movie.subscriptionLevel) : movie.planId) !== level) return false
@@ -62,6 +72,12 @@ export function useCatalog() {
       return true
     })
 
+    if (fallback) filtered.sort((a,b) => {
+      if (sort === 'popular') return (b.rating ?? 0) - (a.rating ?? 0)
+      if (sort === 'new') return b.year - a.year
+      if (sort === 'year-asc') return a.year - b.year
+      return (a[sort] ?? '').localeCompare(b[sort] ?? '', 'uk')
+    })
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
     const page = Math.min(requestedPage, totalPages)
 
@@ -71,7 +87,7 @@ export function useCatalog() {
       page,
       items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     }
-  }, [movies, total, serverPages, serverPage, localFilters, level, content, country, genre, requestedPage])
+  }, [movies, total, serverPages, serverPage, localFilters, level, content, country, genre, requestedPage, fallback, query, exactYear, range, minRating, sort])
 
   function update(changes: Record<string, string | null>, keepPage = false) {
     const next = new URLSearchParams(window.location.search)
@@ -84,13 +100,18 @@ export function useCatalog() {
   }
 
   return {
-    ...remote, ...result, exactYear, facetsError: all.error, retryFacets: all.retryLoading,
+    ...remote, ...result, exactYear,
+    error: fallback ? '' : remote.error,
+    notice: fallback ? (all.notice || 'Серверний пошук недоступний. Фільтруємо завантажений каталог за точними параметрами.') : all.notice,
+    retryLoading: () => { remote.retryLoading(); all.retryLoading() },
+    facetsError: all.error, retryFacets: all.retryLoading,
     query,
     sort,
     yearId,
     minRating,
     plans: [...new Map(facets.filter(m => !m.subscriptionLevel && m.planId && m.planTitle).map(m => [m.planId!, m.planTitle!]))],
     level, setLevel: (value: string) => update({ level: value }),
+    types: [...new Set(facets.map(m=>m.contentType))],
     content, setContent: (type: string) => update({ type }),
     countries: [...new Set([country,...facets.map(m => m.country || '')].filter(Boolean))],
     country, setCountry: (value: string) => update({ country: value }),

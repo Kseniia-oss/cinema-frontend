@@ -1,3 +1,4 @@
+import { logAction } from '../activity'
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import axios from 'axios'
@@ -33,6 +34,7 @@ export const toggleFavorite = createAsyncThunk<boolean, string, Config>(
       else await removeServerFavorite(id)
       if (getState().auth.session?.accessToken !== token) throw new Error('Сесію змінено.')
       if ((await getServerFavorites()).includes(id) !== adding) throw new Error('Сервер ще не підтвердив зміну обраного. Онови список.')
+      if (adding && getState().auth.session?.accessToken === token) logAction(getState().auth.session?.email, 'favorite', id)
       return adding
     } catch (e) {
       if (getState().auth.session?.accessToken !== token) return rejectWithValue('Сесію змінено.')

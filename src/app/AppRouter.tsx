@@ -9,12 +9,14 @@ import MovieDetailsPage from '../pages/MovieDetailsPage'
 import CatalogPage from '../pages/CatalogPage'
 import FavoritesPage from '../pages/FavoritesPage'
 import RequireRole from '../features/auth/RequireRole'
-import { ROLE_SUBSCRIPTIONS, ROLE_CONTENT_MANAGER } from '../features/auth/roles'
+import { ROLE_ADMIN, ROLE_SUBSCRIPTIONS, ROLE_CONTENT_MANAGER } from '../features/auth/roles'
 import { useSessionExpiry } from '../features/auth/useSessionExpiry'
 
 const NewsPage = lazy(() => import('../pages/NewsPage'))
 const InfoPage = lazy(() => import('../pages/InfoPage'))
 const SupportPage = lazy(() => import('../pages/SupportPage'))
+const Studio = lazy(() => import('../pages/Studio'))
+const studio = <Suspense fallback={<p role="status">Завантаження…</p>}><Studio /></Suspense>
 const AdminPlans = lazy(() => import('../pages/AdminPlans'))
 const AdminPage = lazy(() => import('../pages/AdminPage'))
 const ProfilePage = lazy(() => import('../pages/ProfilePage'))
@@ -42,6 +44,7 @@ export default function AppRouter() {
         <Route path="notifications" element={<Suspense fallback={null}><NewsPage /></Suspense>} />
         <Route path="about" element={<Suspense fallback={null}><InfoPage /></Suspense>} />
         <Route path="partners" element={<Suspense fallback={null}><InfoPage partners /></Suspense>} />
+        <Route path="profile/preview" element={<Suspense fallback={null}><ProfilePage preview /></Suspense>} />
         <Route path="profile/settings" element={<Suspense fallback={null}><ProfilePage settings /></Suspense>} />
         <Route path="catalog"  element={<CatalogPage />} />
         <Route path="movies/:id" element={<MovieDetailsPage />} />
@@ -71,6 +74,12 @@ export default function AppRouter() {
           <Route path="admin/movies/:id/edit" element={editor} />
         </Route>
 
+        <Route element={<RequireRole role={[ROLE_ADMIN,ROLE_CONTENT_MANAGER]} message="Цей розділ доступний команді Astera." />}>
+          {['overview','categories','media','statistics'].map(section=><Route key={section} path={'admin/'+section} element={studio}/>)}
+        </Route>
+        <Route element={<RequireRole role={[ROLE_ADMIN]} message="Керувати користувачами може тільки адміністратор." />}>
+          <Route path="admin/users" element={studio}/>
+        </Route>
         <Route element={<RequireRole role={[ROLE_SUBSCRIPTIONS]} message="Керувати тарифами може менеджер підписок." />}>
           <Route path="admin/plans" element={<Suspense fallback={null}><AdminPlans /></Suspense>} />
         </Route>

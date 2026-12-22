@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAppSelector } from '../app/hooks'
+import {useActivity} from '../features/activity'
 import { apiError } from '../api/apiError'
 import { getMyTickets, type SupportTicket } from '../features/support/support.api'
+import { isPermanent } from '../features/subscription/subscription.api'
 import { formatDate, useSubscription } from '../features/subscription/useSubscription'
 import './NewsPage.css'
 
@@ -33,13 +35,19 @@ function Notices({ account }: { account: string }) {
     })
     return () => request.abort()
   }, [attempt])
+  const activity=useActivity(account)
   const notices = (items ?? []).filter(t => t.status === 'answered').map(t => ({
     id: 'support:' + t.id + ':' + t.messages.length, title: 'Підтримка відповіла на звернення «' + t.subject + '»', path:'/support', label:'Переглянути',
   }))
   if (subscription.hasAccess) notices.push({
     id: [subscription.planName, subscription.paidUntil,subscription.autoRenew].join(':'),
-    title: 'Підписка ' + subscription.planName + (subscription.paidUntil ? ' діє до ' + formatDate(subscription.paidUntil) : ' активна'),
+    title: 'Підписка ' + subscription.planName + (isPermanent(subscription.paidUntil) ? ' безстрокова' : subscription.paidUntil ? ' діє до ' + formatDate(subscription.paidUntil) : ' активна'),
     path:'/profile', label:'Мій профіль',
+  })
+  const extra=activity.entries.filter(e=>['completed','rating'].includes(e.kind)).slice().sort((a,b)=>b.at-a.at).slice(0,3)
+  for(const entry of extra)notices.push({
+    id:[entry.kind,entry.at,entry.film].join(':'), title:entry.kind==='completed'?'Перегляд завершено. Перевір прогрес своїх завдань.':'Твою оцінку збережено. Перейди до свого відгуку.',
+    label:entry.kind==='completed'?'До завдань':'Переглянути',path:entry.kind==='completed'?'/profile#quests':'/movies/'+encodeURIComponent(entry.film)+'#reviews',
   })
   function markRead(ids: string[]) {
     const next = [...new Set([...read,...ids])].slice(-100)
@@ -54,7 +62,8 @@ function Notices({ account }: { account: string }) {
     {(failure || error) && <p role="alert">{failure || error} <button className="btn" onClick={()=>{reload();fail('');retry(a=>a+1)}}>Оновити</button></p>}
     {!notices.length && !failure && !error && <p role="status">{loading || !items ? 'Завантажуємо…' : 'Нових сповіщень немає.'}</p>}
     {notices.map(n=><article key={n.id} data-new={!read.includes(n.id)}>
-      <span>{n.title}</span><Link className="btn btn--glass" to={n.path} onClick={()=>markRead([n.id])}>{n.label}</Link>
+      <img width="60" height="60" alt="" src={n.path==='/support'?'/astera/opinion0.webp':n.path==='/profile'?'/astera/crown.webp':n.path.includes('quests')?'/astera/medal1.webp':'/astera/medal4.webp'}/>
+      <span><small>{n.path==='/support'?'Підтримка':n.path==='/profile'?'Підписка':formatDate(new Date(Number(n.id.split(':')[1])).toISOString())}</small>{n.title}</span><Link className="btn btn--glass" to={n.path} onClick={()=>markRead([n.id])}>{n.label}</Link>
     </article>)}
   </section>
 }

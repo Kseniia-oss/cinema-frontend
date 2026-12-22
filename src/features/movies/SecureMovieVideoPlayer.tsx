@@ -1,3 +1,4 @@
+import { logAction } from '../activity'
 import VideoControls from './VideoControls'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { Link } from 'react-router'
@@ -28,6 +29,18 @@ function Player({ movieId, level, autoOpen, account }: Props & { account?: strin
   const current = useRef<HTMLVideoElement>(null)
   const position = useRef<number | undefined>(undefined)
   const lastSave = useRef(0)
+  const clock = useRef(0)
+  const elapsed = useRef(0)
+  function track(video: HTMLVideoElement, flush = false) {
+    const now = video.currentTime
+    const delta = now - clock.current
+    if (!video.seeking && delta > 0 && delta < 2) elapsed.current += delta
+    clock.current = now
+    if ((flush || elapsed.current >= 10) && elapsed.current > 0) {
+      logAction(account, 'watch', movieId, elapsed.current)
+      elapsed.current = 0
+    }
+  }
   const retried = useRef(false)
   const busy = useRef(false)
 
@@ -116,9 +129,11 @@ function Player({ movieId, level, autoOpen, account }: Props & { account?: strin
         }
       }}
       onPlay={() => { if (state.expiresAt && Date.now() >= state.expiresAt) refresh(); else setPlaying(true) }}
-      onPause={e => { setPlaying(false); mark(e) }}
+      onPause={e => { track(e.currentTarget, true); setPlaying(false); mark(e) }}
       onSeeking={() => { if (state.expiresAt && Date.now() >= state.expiresAt) refresh() }}
-      onTimeUpdate={mark} onSeeked={mark} onEnded={e => { setPlaying(false); mark(e) }}
+      onTimeUpdate={e => { track(e.currentTarget); mark(e) }}
+      onSeeked={e => { clock.current = e.currentTarget.currentTime; mark(e) }}
+      onEnded={e => { track(e.currentTarget, true); logAction(account, 'completed', movieId); setPlaying(false); mark(e) }}
       onError={() => {
         if (busy.current) return
         if (!retried.current) { retried.current = true; refresh(); return }

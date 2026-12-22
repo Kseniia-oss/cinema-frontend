@@ -1,0 +1,118 @@
+.account-view :is(.quests,.trophies,.viewer-lists,.shared-list,.plan-summary,.account-settings) h2{font:500 24px/30px var(--font-display)}
+.account-view>*,.quests>*,.preferences>*{min-width:0}
+.account-cover[data-cover="1"]{background-image:url('/astera/challenge.webp')}
+.account-cover[data-cover="2"]{background-image:url('/astera/quests.webp')}
+.account-cover[data-cover="3"]{background-image:url('/astera/crown.webp')}
+.cover-switch,.close-pop{border:0;background:none;color:inherit;cursor:pointer;font:inherit}
+.cover-switch{margin-left:auto;font:500 14px var(--font-body)}
+.account-title .cover-switch+.account-gear{margin-left:0}
+.account-id .profile-avatar{position:relative;overflow:visible}
+.earned-frame{position:absolute;width:118%;height:118%;max-width:none;inset:-9%;object-fit:contain;pointer-events:none}
+.account-copy p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.quests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;scroll-margin-top:95px}
+.quests section,.account-settings .personal,.preferences section{background:#2e0a6c33;border:1px solid #ffffff24;border-radius:12px;padding:30px}
+.quests section{min-height:266px}
+.quests section+section{background:url('/astera/challenge.webp') 50% 50%/cover}
+.quests header,.weekly,.quest-line,.plan-summary summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.quests header{margin-bottom:30px}
+.quests small,.quests p,.quest-line,.bonus{font:500 14px/17px var(--font-body)}
+.quests header small,.bonus{padding:8px 12px;border-radius:12px;background:#ffffff1a}
+.quests header small{color:#77ffc8}
+.quest-line{min-height:24px;margin-top:15px}
+.quest-line b{display:grid;place-items:center;border-radius:50%;border:1px solid #ffffff77;width:24px;height:24px;flex:none}
+.quest-line b[data-done=true]{background:#218a64;border-color:#66fff5}
+.quest-line small:first-of-type{margin-left:auto;white-space:nowrap}
+.quest-line small:last-of-type{min-width:96px;text-align:right}
+.quests i{color:gold;font-style:normal}
+.quests p{margin:15px 0 30px}
+.weekly{flex-wrap:wrap;justify-content:flex-start;gap:7px 12px;margin-bottom:32px}
+.weekly small:first-child{width:100%}
+.weekly progress{width:54%;height:8px;accent-color:#fffaf5}
+.activity-tabs{display:flex;gap:20px;margin:30px 0;overflow:auto;scrollbar-width:none}
+.activity-tabs button{padding:12px;border-radius:20px;color:inherit;border:0;background:#ffffff1a;font:500 14px/17px var(--font-body);white-space:nowrap;cursor:pointer;min-width:95px}
+.activity-tabs button[aria-pressed=true]{background:linear-gradient(90deg,#5d015c,#270c48)}
+.trophy-grid,.reward-grid,.shared-list>div{display:grid;gap:20px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.reward-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.trophies article,.shared-list>div>a{background:#ffffff0d;position:relative;border-radius:12px;display:flex;align-items:center;gap:15px;padding:15px}
+.trophy-grid article{flex-direction:column;justify-content:space-between;min-height:229px;padding-top:42px;gap:15px}
+.trophy-grid img{width:min(137px,100%);height:137px;object-fit:contain}
+.trophy-grid .btn{margin-top:15px;width:100%}
+.trophies article strong,.shared-list a{font:500 16px/20px var(--font-display);text-align:center}
+.trophies article>small{position:absolute;right:15px;top:15px;color:#66ffae;font-size:10px}
+.trophies article[data-locked=true]>small{color:#ffcc7f}
+.trophies article[data-locked=true] img{opacity:.5}
+.trophies article .btn{min-height:29px;font:500 10px/12px var(--font-display);padding:8px;border-radius:8px}
+.reward-info{position:absolute;inset:0 0 50px;border:none;background:none;cursor:help}
+.reward-grid article>div{display:grid;gap:15px;max-width:55%;font-size:12px}
+.reward-grid article strong{font-size:14px;text-align:left}
+.reward-grid article img{width:25%;max-width:90px;object-fit:contain}
+.reward-grid article{min-height:120px}
+.reward-grid article>small{top:8px}
+.trophies>h2+.trophy-grid,.shared-list>div,.plan-summary details{margin-top:30px}
+.account-view .viewer-lists .rail-heading{display:none}
+.account-view .viewer-lists .rail-body{margin:0}
+.shared-list>div{display:flex;overflow:auto;scrollbar-width:thin}
+.shared-list>div>a{flex:0 0 calc((100% - 40px)/3);text-decoration:none;text-align:left;min-height:157px}
+.shared-list a img,.shared-list a .movie-poster{width:88px;height:127px;border-radius:8px;object-fit:cover}
+.shared-list small,.plan-summary small{display:block;margin-top:12px;font:500 13px var(--font-body)}
+.plan-summary summary{cursor:pointer;padding:15px 30px;min-height:84px;background:linear-gradient(90deg,#5d015c99,#5d015c4d);border-radius:12px;font:500 18px var(--font-display)}
+.plan-summary .subscription-card{width:100%;max-width:none;margin:20px 0 0}
+.account-view .profile-tools{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+.account-view .profile-tools button:last-child{color:#ff798b;background:none;border:0}
+.device-hint{opacity:.75}
+.account-settings .personal{display:grid;gap:30px;background:#ffffff0d;align-content:space-between;padding:29px}
+.account-settings .personal label{position:relative;gap:12px;font:500 14px/17px var(--font-body)}
+.personal textarea,.personal input{height:50px;padding:15px;border-radius:12px;color:#282828;background:#fffaf5;border:0;font:400 14px/20px var(--font-body)}
+.personal textarea{height:107px;resize:none;padding-bottom:22px}
+.personal label small{position:absolute;right:15px;bottom:10px;color:#625776}
+.personal .btn{height:48px}
+.preferences{display:grid;gap:15px}
+.preferences section{display:grid;gap:15px;min-height:285px;padding:29px;background:#ffffff0d}
+.preferences h2{margin-bottom:15px}
+.account-settings .preferences :is(button,label,a){border:none;background:none;text-decoration:none;padding:0;display:flex;align-items:center;justify-content:space-between;gap:12px;color:inherit;font:500 16px/20px var(--font-body);cursor:pointer;text-align:left}
+.preferences small{display:block;font-size:12px;opacity:.75;margin-top:4px}
+.preferences input[role=switch]{appearance:none;cursor:pointer;width:60px;height:30px;flex:none;padding:3px;border-radius:30px;background:#ffffff28;margin:0}
+.preferences input[role=switch]:checked{background:#5d015c}
+.preferences input:after{content:'';display:block;width:24px;height:24px;border-radius:50%;background:#fffaf5;transition:transform .18s}
+.preferences input:checked:after{transform:translateX(30px)}
+.password-pop{border:1px solid #ffffff33;border-radius:16px;color:#fffaf5;background:#161036;margin:auto;width:min(92%,510px);padding:0}
+.password-pop::backdrop{background:#030317bb}
+.close-pop{position:absolute;top:10px;right:18px;font-size:26px}
+.account-settings>p{grid-column:1/-1}
+.account-settings>p:empty{display:none}
+@media(max-width:1250px){
+.trophy-grid,.reward-grid{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:197px;overflow-x:auto;scrollbar-width:thin}
+.reward-grid{grid-auto-columns:min(345px,94%)}
+.shared-list>div>a{flex-basis:340px}
+.quests section,.preferences section,.account-settings .personal{padding:19px}
+.account-view .quests h2{font-size:18px}
+.quest-line small:last-of-type{min-width:72px}
+.quests small,.quest-line{font-size:12px}
+}
+@media(max-width:960px){.quests,.account-view .account-settings{grid-template-columns:100%}}
+@media(max-width:760px){
+.account-view :is(.quests,.trophies,.viewer-lists,.shared-list,.plan-summary,.account-settings) h2{font-size:16px;line-height:21px}
+.account-title:has(.cover-switch){flex-wrap:wrap}
+.account-title .cover-switch{font-size:11px}
+.quests section{min-height:0;padding:16px}
+.quests section+section{min-height:220px;background-position:60% center}
+.quests header small{padding:6px}
+.quests small,.quest-line{font-size:11px}
+.quest-line{gap:6px}
+.quest-line b{width:17px;height:17px}
+.activity-tabs{margin:16px 0;gap:8px}
+.activity-tabs button{font-size:12px;min-width:auto;padding:8px 10px}
+.trophy-grid{grid-auto-columns:147px;gap:12px}
+.trophy-grid article{min-height:180px;padding-top:30px}
+.trophy-grid img{height:115px}
+.trophies article strong{font-size:12px}
+.shared-list>div>a{flex-basis:min(325px,95%);font-size:13px}
+.account-settings .preferences :is(button,label,a){font-size:13px}
+.plan-summary summary{padding:15px;font-size:14px}
+.account-view .profile-tools{font-size:12px;gap:10px}
+}
+
+@media(min-width:1300px){
+.account-view .viewer-lists:has(.rail-track){margin-bottom:-14px}
+.trophy-grid article .btn{height:29px;border:0;min-height:29px}
+}

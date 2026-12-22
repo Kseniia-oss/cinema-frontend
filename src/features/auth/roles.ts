@@ -1,5 +1,6 @@
 import type { AuthResponse } from './auth.types'
 
+export const ROLE_ADMIN = 'Admin'
 export const ROLE_SUBSCRIPTIONS = 'SubscriptionManager'
 export const ROLE_CONTENT_MANAGER = 'ContentManager'
 
@@ -57,4 +58,4 @@ export function hasRole(
 }
 export const canEditMovies = (session: AuthResponse | null) => hasRole(session, ROLE_CONTENT_MANAGER)
 export const studioPath = (session: AuthResponse | null) =>
-  canEditMovies(session) ? '/admin' : hasRole(session, ROLE_SUBSCRIPTIONS) ? '/admin/plans' : null
+  hasRole(session, ROLE_ADMIN) ? '/admin/overview' : canEditMovies(session) ? '/admin' : hasRole(session, ROLE_SUBSCRIPTIONS) ? '/admin/plans' : null

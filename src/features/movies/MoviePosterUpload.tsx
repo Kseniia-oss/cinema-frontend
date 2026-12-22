@@ -13,8 +13,8 @@ type Preview =
   | { status: 'ready'; url: string }
   | { status: 'error'; message: string }
 
-function PosterForm({ movieId }: { movieId: string }) {
-  const [file, setFile] = useState<File | null>(null)
+function PosterForm({ movieId,initial }: { movieId: string;initial?:File }) {
+  const [file, setFile] = useState<File | null>(initial??null)
   const [selectedMode, setSelectedMode] = useState<Mode | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -198,7 +198,7 @@ function PosterForm({ movieId }: { movieId: string }) {
             type="file"
             accept="image/*"
             disabled={disabled}
-            required
+            required={!file}
             onChange={(event) => {
               setFile(event.target.files?.[0] ?? null)
               setNotice('')
@@ -222,6 +222,6 @@ function PosterForm({ movieId }: { movieId: string }) {
   )
 }
 
-export default function MoviePosterUpload({ movieId }: { movieId: string }) {
-  return <PosterForm key={movieId} movieId={movieId} />
+export default function MoviePosterUpload({ movieId,initial }: { movieId: string;initial?:File }) {
+  return <PosterForm key={movieId} movieId={movieId} initial={initial} />
 }
