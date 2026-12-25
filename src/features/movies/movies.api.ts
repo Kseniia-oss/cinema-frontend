@@ -8,8 +8,7 @@ export interface FilmInput {
   rating?: number | null
   genre?: string
   country?: string
-  requiredSubscription?: number
-  subscriptionLevel?: number
+  requiredTariffId?: string | null
 }
 
 export interface ApiMovie extends FilmInput {
@@ -23,6 +22,7 @@ export interface ApiMovie extends FilmInput {
   subscriptionLevel: number
   planId?: string
   planTitle?: string
+  planPrice?: number
   isPaid: boolean
   hasVideo?: boolean
   hasPoster?: boolean
@@ -65,11 +65,15 @@ export function parseFilm(data: unknown): ApiMovie {
   const prefix = /^Жанр(?:и)?:\s*([^.!?\n]{1,180})[.\n]\s*/i.exec(raw)
   const native = Array.isArray(film.genres) ? film.genres.map(x => typeof x === 'string' ? x : x && typeof x.name === 'string' ? x.name : '').filter(Boolean) : []
   const genres: string[] = native.length ? native : (typeof film.genre === 'string' && film.genre.trim() ? film.genre : prefix?.[1] ?? '').split(/[,;]/).map(x => x.trim()).filter(Boolean)
-  const required = film.requiredSubscription ?? film.subscriptionLevel
-  const tariff = required && typeof required === 'object' ? required as Record<string,unknown> : null
+  const hasId = 'requiredTariffId' in film
+  const required = hasId || 'requiredTariff' in film ? film.requiredTariff : film.requiredSubscription ?? film.subscriptionLevel
+  const free = hasId ? film.requiredTariffId === null : film.requiredTariff === null && film.requiredSubscription == null && film.subscriptionLevel == null
+  const tariff = !free && required && typeof required === 'object' ? required as Record<string,unknown> : null
   const planTitle = typeof tariff?.title === 'string' ? tariff.title.trim() : undefined
-  const planId = typeof tariff?.id === 'string' ? tariff.id : undefined
-  const subscriptionLevel = resolveLevel(tariff ? tariff.level ?? planTitle : required) ?? 0
+  const idValue = hasId ? film.requiredTariffId : tariff?.id
+  const planId = typeof idValue === 'string' ? idValue.trim() || undefined : undefined
+  const planPrice = typeof tariff?.price === 'number' ? tariff.price : undefined
+  const subscriptionLevel = free ? 1 : resolveLevel(tariff ? tariff.level ?? planTitle : required) ?? 0
   return {
     contentType: typeof film.contentType === 'string' && film.contentType.trim() ? contentNames[film.contentType.trim().toLowerCase()] || film.contentType.trim() : 'Фільми',
     country: typeof film.country === 'string' ? film.country : undefined,
@@ -78,7 +82,7 @@ export function parseFilm(data: unknown): ApiMovie {
       ? film.duration < 60 ? 'менше 1 хв' : Math.round(film.duration / 60) + ' хв' : undefined,
     hasVideo: "videoBlobPath" in film ? Boolean(film.videoBlobPath) : undefined,
     hasPoster: "posterBlobPath" in film ? Boolean(film.posterBlobPath || film.posterExtension || film.posterUrl) : undefined,
-    genre: typeof film.genre === 'string' ? film.genre : undefined, genres, createdAt, planId, planTitle, subscriptionLevel, isPaid: subscriptionLevel !== 1,
+    genre: typeof film.genre === 'string' ? film.genre : undefined, genres, createdAt, planId, planTitle, planPrice, subscriptionLevel, isPaid: subscriptionLevel !== 1,
     id: String(film.id),
     title: film.title ?? '',
     description: prefix ? raw.slice(prefix[0].length) : raw,
@@ -87,7 +91,7 @@ export function parseFilm(data: unknown): ApiMovie {
   }
 }
 
-const snapshotKey = 'astera.catalog.v1:' + apiBaseUrl
+const snapshotKey = 'astera.catalog.v2:' + apiBaseUrl
 
 export function cachedMovies(): ApiMovie[] {
   try {
@@ -108,9 +112,9 @@ export async function getMovies(): Promise<ApiMovie[]> {
 
   const movies = data.map(parseFilm)
   try {
-    const list = movies.map(({id,title,description,year,rating,genres,genre,country,durationSeconds,subscriptionLevel,planId,planTitle,contentType})=>({
+    const list = movies.map(({id,title,description,year,rating,genres,genre,country,durationSeconds,subscriptionLevel,planId,planTitle,planPrice,contentType})=>({
       id,title,description,year,rating,genres,genre,country,duration:durationSeconds,contentType,
-      requiredSubscription: planId ? {id:planId,title:planTitle,level:subscriptionLevel || undefined} : subscriptionLevel,
+      requiredSubscription: planId ? {id:planId,title:planTitle,price:planPrice,level:subscriptionLevel || undefined} : subscriptionLevel,
     }))
     sessionStorage.setItem(snapshotKey, JSON.stringify({list,at:Date.now()}))
   } catch {
@@ -151,7 +155,8 @@ export async function updateMovie(
 function verifyFilm(data: unknown, input: FilmInput, id?: string) {
   if (!data || typeof data !== 'object') throw new Error('Немає підтвердження збереження. Перевір каталог перед повтором.')
   const movie = parseFilm(data)
-  if ((id && movie.id !== id) || (input.requiredSubscription != null && movie.subscriptionLevel !== input.requiredSubscription))
+  const target = input.requiredTariffId
+  if ((id && movie.id !== id) || (target === null ? movie.isPaid : target && movie.planId !== target))
     throw new Error('Сервер не підтвердив вибраний тариф. Перевір фільм у каталозі, перш ніж повторювати дію.')
 }
 

@@ -43,7 +43,7 @@ function ticket(raw: unknown, open = false): SupportTicket {
   const answered = latest ? latest.support : r.lastReply || r.answer || r.response
   return { id: String(id), subject: str(r.subject ?? r.topic ?? r.title) || 'Без теми', messages, agentId: operatorId,
     live: Number(r.conversationType) === 1 || str(r.conversationType).toLowerCase() === 'livechat',
-    status: closed ? 'closed' : answered ? 'answered' : open && state === 'unknown' ? 'open' : state,
+    status: closed ? 'closed' : answered ? 'answered' : (open || r.isOpen === true) && state === 'unknown' ? 'open' : state,
     createdAt: date && Number.isFinite(Date.parse(date)) ? date : null,
   }
 }
@@ -68,22 +68,19 @@ export async function createTicket(subject: string, message: string, live: boole
 }
 export async function getMyTickets(signal: AbortSignal): Promise<SupportTicket[]> {
   const token = readSession()?.accessToken
-  const historyPath = import.meta.env.VITE_TICKET_HISTORY_PATH?.trim()
-  const r = historyPath ? { path: historyPath, params: [] } : await published('get', candidates(roots, ['GetTicketByUserId','GetMy','GetMyTickets','GetMine','MyTickets','My','Mine','me']), 'Отримання власних звернень')
-  if (r.params.some(p => p.required)) throw new Error('Формат списку звернень відрізняється.')
+  const historyPath = import.meta.env.VITE_TICKET_HISTORY_PATH?.trim() || '/api/Ticket/GetAllTickets'
   unchanged(token)
-  const { data, status } = await apiClient.get(r.path, { signal }).catch((error: unknown) => {
-    if (r.path !== '/api/Ticket/GetTicketByUserId' || !isAxiosError(error) || error.response?.status !== 404) throw error
-    const body = error.response.data
-    const reason = typeof body === 'string' ? body : body?.message ?? body?.title
-    if (body == null || body === '' || str(reason).toLowerCase() === 'not found') return error.response
-    throw error
+  const { data, status } = await apiClient.get(historyPath, { signal }).catch(error => {
+    if (!isAxiosError(error) || error.response?.status !== 404 || historyPath !== '/api/Ticket/GetAllTickets') throw error
+    unchanged(token)
+    return apiClient.get('/api/Ticket/GetTicketByUserId', { signal, validateStatus: code => code === 404 || code === 200 || code === 204 })
   })
   unchanged(token)
   if (status === 404) return []
   if (status === 204 || data == null || data === '') return []
   const list = Array.isArray(data) ? data : data.items ?? data.tickets
-  if (Array.isArray(list)) return list.map(item => ticket(item))
+  if (Array.isArray(list)) return list.map(item => ticket(item)).sort((a, b) =>
+    Number(a.status === 'closed') - Number(b.status === 'closed') || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
   const current = data.ticket === undefined ? data : data.ticket
   return current === null ? [] : [ticket(current, true)]
 }
@@ -102,13 +99,21 @@ function message(m: Record<string, unknown>, agentId: string, userId: string): T
 
 export async function getQueue(signal: AbortSignal, agentId: string) {
   const { data } = await apiClient.get('/api/Ticket/GetOpenedTickets', { signal })
+  if (data == null || data === '') return []
   const list: unknown[] = Array.isArray(data) ? data : data?.items ?? data?.tickets
   if (!Array.isArray(list)) throw new Error('Не вдалося прочитати чергу звернень.')
-  return list.filter(item => item && typeof item === 'object' &&
-    (!('agentId' in item) || !item.agentId || item.agentId === agentId)).map(item => ticket(item, true))
+  return list.map(item => ticket(item, true)).filter(t => t.status !== 'closed' && (!t.agentId || t.agentId === agentId))
 }
 
 export async function answerTicket(item: SupportTicket, content: string, action: 'CloseTicket' | 'AcceptTicket' | 'Responce') {
-  const { data } = await apiClient.post('/api/Ticket/' + action + '/' + encodeURIComponent(item.id), action === 'CloseTicket' ? null : { content })
+  const { data } = await apiClient.post('/api/Ticket/' + action + '/' + encodeURIComponent(item.id), action === 'CloseTicket' ? null : { content }).catch(error => {
+    if (!isAxiosError(error)) throw error
+    const reason = error.response?.data
+    if (reason === 'Ticket is already accepted by another agent') throw new Error('Звернення вже прийняли. Чергу оновлено.')
+    if (reason === 'Ticket is closed') throw new Error('Звернення вже закрито.')
+    if (action === 'AcceptTicket' && (!error.response || error.response.status >= 500))
+      throw new Error('Сервер не підтвердив відповідь. Перевір історію перед повторним надсиланням.')
+    throw error
+  })
   if (data === false || data?.success === false) throw new Error('Зміну не підтверджено.')
 }

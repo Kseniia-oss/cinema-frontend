@@ -15,7 +15,7 @@ export function resolveLevel(value: unknown) {
 export type SubscriptionStatus = 'none' | 'active' | 'pending' | 'past_due' | 'canceled'
 export type HistoryItem = { date: string; action: string; result: string }
 export interface Subscription {
-  level: number | null; planId?: string; planName: string; status: SubscriptionStatus
+  level: number | null; planId?: string; price?: number; planName: string; status: SubscriptionStatus
   paidUntil: string | null; autoRenew: boolean | null; hasAccess: boolean; history: HistoryItem[]
 }
 export const NO_SUBSCRIPTION: Subscription = {
@@ -87,7 +87,7 @@ export function parseSubscription(value: unknown): Subscription {
   const autoRenew = expired || status === 'canceled' ? false : typeof renewal === 'boolean' ? renewal
     : typeof raw.cancelAtPeriodEnd === 'boolean' ? !raw.cancelAtPeriodEnd : null
   const name = tariff.title ?? raw.planName
-  return { planId: String(tariff.id ?? raw.planId ?? ''), planName: typeof name === 'string' && name.trim() ? name : levelName(level ?? 0), level, status, paidUntil, autoRenew, hasAccess, history: history(raw.history) }
+  return { price: typeof tariff.price === 'number' ? tariff.price : undefined, planId: String(tariff.id ?? raw.tariffId ?? raw.planId ?? ''), planName: typeof name === 'string' && name.trim() ? name : levelName(level ?? 0), level, status, paidUntil, autoRenew, hasAccess, history: history(raw.history) }
 }
 function history(items: unknown): HistoryItem[] {
   return Array.isArray(items) ? items.filter(i => i && typeof i.action === 'string' && typeof i.result === 'string' && Number.isFinite(Date.parse(i.date))) : []
@@ -142,6 +142,38 @@ export function readOrder(): Order | null {
     return order && ([2,3].includes(order.level) || (order.level === 0 && order.planId)) && Date.now() - order.created < 86400000 ? order : null
   } catch { return null }
 }
+export async function upgradePlan(current: Subscription, target: { id?: string; title: string; price: number }) {
+  const token = readSession()?.accessToken
+  const sameAccount = () => {
+    if (!token || token !== readSession()?.accessToken) throw new Error('Сесію змінено. Перевір тариф у профілі.')
+  }
+  const latest = await getSubscription()
+  sameAccount()
+  if (!target.id || !latest.planId || latest.planId !== current.planId || latest.planId === target.id ||
+      latest.price === undefined || latest.price !== current.price || latest.price >= target.price ||
+      !latest.hasAccess || latest.status !== 'active' || !latest.paidUntil || isPermanent(latest.paidUntil) ||
+      latest.paidUntil !== current.paidUntil)
+    throw new Error('Дані підписки змінилися. Перевір тариф і дату в профілі.')
+  const { data } = await apiClient.post(routes.checkout, null, { params: { level: target.title } }).catch(error => {
+    throw new Error('Результат переходу невідомий. Перед повторною спробою перевір профіль і платежі в Stripe.', { cause: error })
+  })
+  if (data !== 'Subscription upgraded successfully') {
+    if (typeof data === 'string' && data.trim().startsWith('https://checkout.stripe.com/'))
+      throw new Error('Сервер запропонував нову підписку замість зміни тарифу. Повторне оформлення зупинено. Звернися до підтримки.')
+    if (data === 'New subscription must be more expensive than the current one')
+      throw new Error('Stripe дозволяє перейти лише на дорожчий тариф. Перевір поточний план.')
+    throw new Error('Сервер не підтвердив перехід. Перевір профіль і платежі перед повторною спробою.')
+  }
+  for (const delay of [0, 1000, 2000, 3000]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay))
+    sameAccount()
+    const sub = await getSubscription().catch(() => null)
+    sameAccount()
+    if (sub?.hasAccess && sub.status === 'active' && sub.planId === target.id) return sub
+  }
+  throw new Error('Запит прийнято, але новий тариф у профілі ще не підтверджено. Онови профіль, не повторюй оплату.')
+}
+
 export async function startCheckout(level: number, film: string | null, quote?: Quote, planId?: string, title?: string) {
   if (quote && (!upgradeAvailable || level !== 3)) throw new Error('Перехід поки недоступний.')
   if (!planId || !title?.trim()) throw new Error('Оформлення цього тарифу поки недоступне.')

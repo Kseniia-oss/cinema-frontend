@@ -21,7 +21,7 @@ export default function HomeCast({movies,directory=false}:{movies:ApiMovie[];dir
   const [failed,fail]=useState(false)
   useEffect(()=>{
     const c = new AbortController()
-    Promise.all([apiClient.get('/api/Participant/GetAll',{signal:c.signal}),apiClient.get('/api/FilmParticipationController/GetAll',{signal:c.signal})])
+    Promise.all([apiClient.get('/api/Participant/GetAll',{signal:c.signal}),apiClient.get('/api/FilmParticipation/GetAll',{signal:c.signal})])
       .then(([a,b])=>{
         if(c.signal.aborted) return
         if(!Array.isArray(a.data)||!Array.isArray(b.data)) throw Error()

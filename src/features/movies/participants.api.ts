@@ -1,6 +1,6 @@
 import { apiClient } from '../../api/apiClient'
 
-const links = '/api/FilmParticipationController'
+const links = '/api/FilmParticipation'
 const people = '/api/Participant'
 export interface Person { id: string; name: string; photo?: string; age: number | null }
 export interface Assignment { id: string; participantId: string; role: string }

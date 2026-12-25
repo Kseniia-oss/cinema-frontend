@@ -8,7 +8,6 @@ import {
   type MovieFormValues,
 } from './movieForm.validation'
 import { useMovie } from './useMovie'
-import { LEVEL_FREE } from '../subscription/subscription.api'
 
 export function useCreateMovieForm() {
   const { id } = useParams()
@@ -23,7 +22,7 @@ export function useCreateMovieForm() {
       genre: detail.movie?.genres.join(', ') ?? '',
       description: detail.movie?.description ?? '',
       year: detail.movie?.year || '',
-      access: detail.movie?.isPaid ? String(detail.movie.subscriptionLevel) : String(LEVEL_FREE),
+      access: id ? '' : 'free',
     },
 
     enableReinitialize: true,
@@ -41,7 +40,7 @@ export function useCreateMovieForm() {
         country: values.country.trim(),
         rating: Number(values.rating),
         year: Number(values.year),
-        requiredSubscription: values.access === '0' ? undefined : Number(values.access),
+        requiredTariffId: values.access === 'free' ? null : values.access,
       }
 
       try {

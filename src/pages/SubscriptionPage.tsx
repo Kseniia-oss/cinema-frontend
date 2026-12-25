@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
+import { useAppDispatch } from '../app/hooks'
+import { refreshPlanSession } from '../features/auth/auth.api'
+import { sessionStarted } from '../features/auth/authSlice'
 import { apiError } from '../api/apiError'
 import { confirmPlan, usePlans, type Plan } from '../features/subscription/plans'
-import { isPermanent, upgradeAvailable, startCheckout, getQuote, type Quote } from '../features/subscription/subscription.api'
+import { isPermanent, upgradeAvailable, upgradePlan, startCheckout, getQuote, type Quote } from '../features/subscription/subscription.api'
 import { formatDate, useSubscription } from '../features/subscription/useSubscription'
 import './SubscriptionPage.css'
 
@@ -34,6 +37,9 @@ function Upgrade({ paidUntil, planId, busy, pay }: { paidUntil: string | null; p
 }
 
 export default function SubscriptionPage() {
+  const dispatch = useAppDispatch()
+  const [confirming, setConfirming] = useState<Plan>()
+  const [notice, setNotice] = useState('')
   const catalog = usePlans()
   const basic: Plan = { title: 'Basic', level: 1, label: '0 грн', price: 0, period: 'місяць', description: 'Для знайомства з кінотеатром.' }
   const plans = catalog.plans.some(p => p.level === 1) ? catalog.plans : [basic, ...catalog.plans]
@@ -64,6 +70,34 @@ export default function SubscriptionPage() {
     }
     catch (e) { setError(apiError(e)); setBusy(false); lock.current = false; reload(); catalog.reload() }
   }
+  async function upgrade(plan: Plan) {
+    if (lock.current || plan !== confirming) return
+    lock.current = true
+    setConfirming(undefined)
+    setBusy(true)
+    setError('')
+    setNotice('Перевіряємо зміну тарифу…')
+    try {
+      await confirmPlan(plan)
+      const updated = await upgradePlan(sub, plan)
+      try {
+        dispatch(sessionStarted(await refreshPlanSession()))
+      } catch {
+        throw new Error('У профілі вже новий тариф. Увійди знову, щоб оновити доступ до фільмів.')
+      }
+      if (updated.paidUntil !== sub.paidUntil)
+        throw new Error('Тариф змінено, але дата завершення відрізняється. Перевір період у профілі.')
+      setNotice('Поточний тариф: ' + updated.planName + '. Доступ до ' + formatDate(updated.paidUntil) + '.')
+    } catch (cause) {
+      setNotice('')
+      setError(apiError(cause))
+    } finally {
+      lock.current = false
+      setBusy(false)
+      reload()
+      catalog.reload()
+    }
+  }
   function action(plan: Plan) {
     const { level, id } = plan
     if (!loggedIn) return <Link to={'/login?next=' + encodeURIComponent(location.pathname + location.search)} className="btn btn--glass">Обрати план</Link>
@@ -75,11 +109,24 @@ export default function SubscriptionPage() {
     if (sub.hasAccess) {
       if (id && sub.planId ? id === sub.planId : level === sub.level)
         return <Link className="btn btn--glass" to="/profile">Поточний план</Link>
-      if (!isPermanent(sub.paidUntil) && sub.level === 2 && level === 3 && sub.status === 'active') return upgradeAvailable
-        ? <Upgrade key={sub.paidUntil} paidUntil={sub.paidUntil} planId={id} busy={busy} pay={q => checkout(plan, q)} />
-        : <p role="status">Перехід тимчасово недоступний. Поточний доступ збережено.</p>
+      if (sub.status === 'active' && sub.paidUntil && !isPermanent(sub.paidUntil)) {
+        if (upgradeAvailable && sub.level === 2 && level === 3)
+          return <Upgrade key={sub.paidUntil} paidUntil={sub.paidUntil} planId={id} busy={busy} pay={q => checkout(plan, q)} />
+        if (id && sub.planId && sub.price !== undefined && plan.price > sub.price && !upgradeAvailable) {
+          if (confirming !== plan) return <button className="btn btn--glass" disabled={busy} onClick={() => {
+            setConfirming(plan); setError(''); setNotice('')
+          }}>Перейти на {plan.title}</button>
+          return <div className="upgrade-box">
+            <span>{sub.planName} → {plan.title} · {plan.label} / {plan.period}</span>
+            <small>Це повна ціна тарифу. Точна доплата за залишок періоду до {formatDate(sub.paidUntil)} заздалегідь невідома. Stripe може одразу списати її зі збереженої картки.</small>
+            <button className="btn" disabled={busy} onClick={() => upgrade(plan)}>Підтвердити перехід і доплату</button>
+            <button className="btn btn--glass" disabled={busy} onClick={() => setConfirming(undefined)}>Скасувати</button>
+          </div>
+        }
+      }
       return <Link className="btn btn--glass" to="/profile">Моя підписка</Link>
     }
+    if (!import.meta.env.VITE_CHECKOUT_PATH?.trim() && !['Standart', 'Pro'].includes(plan.title)) return <p>Первинне оформлення цього тарифу поки недоступне.</p>
     return <button className="btn btn--glass" disabled={busy} onClick={() => checkout(plan)}>{busy ? 'Відкриваємо оплату…' : 'Обрати план'}</button>
   }
 
@@ -92,6 +139,7 @@ export default function SubscriptionPage() {
       {missingTariff && <Link className="btn btn--glass" to="/support">Підтримка</Link>}
       {managePlans && <Link className="btn btn--glass" to="/admin/plans">Керувати тарифами</Link>}
     </div>}
+    {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error} <Link to="/profile">Мій профіль</Link></p>}
     {catalog.loading && <p role="status">Завантажуємо тарифи…</p>}
     {catalog.error && <div role="alert">{catalog.error} <button className="btn" onClick={catalog.reload}>Спробувати ще раз</button></div>}
