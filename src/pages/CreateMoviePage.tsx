@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router'
+import { usePlans } from '../features/subscription/plans'
 import CastEditor from '../features/movies/CastEditor'
 import MoviePosterUpload from '../features/movies/MoviePosterUpload'
 import MovieTrailers from '../features/movies/MovieTrailers'
@@ -16,6 +17,7 @@ const fields = [
 ] as const
 
 export default function CreateMoviePage() {
+  const tariffs = usePlans()
   const { id: movieId } = useParams<{ id: string }>()
   const { formik, isEditing, detail, submitError } = useCreateMovieForm()
 
@@ -91,11 +93,12 @@ export default function CreateMoviePage() {
           <p>{detail.movie?.duration ? 'Тривалість: ' + detail.movie.duration : 'Тривалість визначається автоматично після завантаження відео.'}</p>
           <label htmlFor="movie-access">Доступ до перегляду</label>
           <select id="movie-access" {...formik.getFieldProps('access')}>
-            {detail.movie?.subscriptionLevel === 0 && <option value="0">{detail.movie.planTitle || 'Поточний тариф'}</option>}
-            <option value="1">Безкоштовний</option>
-            <option value="2">Підписка Standard</option>
-            <option value="3">Підписка Pro</option>
+            {isEditing && <option value="">Не змінювати доступ{detail.movie?.planTitle ? ': ' + detail.movie.planTitle : detail.movie?.isPaid ? '' : ': Free'}</option>}
+            <option value="free">Безкоштовний</option>
+            {tariffs.plans.filter(p => p.price > 0).map(p => <option key={p.id} value={p.id}>{p.title} · {p.label}</option>)}
           </select>
+          {tariffs.loading && <p role="status">Завантажуємо тарифи…</p>}
+          {tariffs.error && <p role="alert">{tariffs.error} <button type="button" className="btn" onClick={tariffs.reload}>Оновити тарифи</button></p>}
           <label htmlFor="movie-description">Опис</label>
           <textarea
             id="movie-description"

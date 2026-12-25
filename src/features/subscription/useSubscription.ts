@@ -36,9 +36,10 @@ export function useSubscription() {
     error: current?.error,
     missingTariff: !!current?.missingTariff,
     managePlans: hasRole(session, ROLE_SUBSCRIPTIONS),
-    canWatch: (filmLevel: number, planId?: string) => {
+    canWatch: (filmLevel: number, planId?: string, price?: number) => {
       const sub = validated
       if (!session || !sub?.hasAccess || (filmLevel === 0 && !planId)) return false
+      if (price !== undefined && sub.price !== undefined) return sub.price >= price
       if (planId && sub.planId) return sub.planId === planId || (filmLevel === 2 && sub.level === 3)
       return filmLevel > 0 && sub.level !== null && sub.level >= filmLevel
     },

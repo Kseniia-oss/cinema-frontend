@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { useAppSelector } from '../app/hooks'
 import { apiError } from '../api/apiError'
-import { isPermanent, levelName, upgradeAvailable, openBillingPortal, type SubscriptionStatus } from '../features/subscription/subscription.api'
+import { isPermanent, levelName, openBillingPortal, type SubscriptionStatus } from '../features/subscription/subscription.api'
 import { formatDate, useSubscription } from '../features/subscription/useSubscription'
 import './SubscriptionPage.css'
 
@@ -158,7 +158,7 @@ export default function ProfilePage({settings = false, preview = false}: {settin
             {portalError && <p role="alert" className="subscription-error">{portalError}</p>}
 
             <div className="subscription-actions">
-              {!permanent && subscription.hasAccess && subscription.level === 2 && upgradeAvailable && <Link className="btn" to="/subscription?level=3">Перейти на Pro</Link>}
+              {!permanent && subscription.hasAccess && subscription.level === 2 && subscription.status === 'active' && <Link className="btn" to="/subscription?level=3">Перейти на Pro</Link>}
               {permanent ? (
                 managePlans ? <Link to="/admin/plans" className="btn">Керувати тарифами</Link> : <Link to="/catalog" className="btn">До каталогу</Link>
               ) : hasPlan ? (

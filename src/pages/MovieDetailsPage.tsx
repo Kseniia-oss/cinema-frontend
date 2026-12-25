@@ -31,7 +31,7 @@ export default function MovieDetailsPage() {
     <h3>Не вдалося відкрити фільм</h3><p role="alert">{error}</p>
     <button className="btn" onClick={retry}>Спробувати ще раз</button>
     <Link to="/catalog">До каталогу</Link></div>
-  const locked=!access.loggedIn || (movie.isPaid && !access.canWatch(movie.subscriptionLevel, movie.planId))
+  const locked=!access.loggedIn || (movie.isPaid && !access.canWatch(movie.subscriptionLevel, movie.planId, movie.planPrice))
   const unknownPlan=movie.isPaid && !movie.planId && !movie.subscriptionLevel
   const watching=!unknownPlan&&!locked&&query.get('play')==='1'
   const title=movie.title.trim()||'Без назви'

@@ -6,7 +6,7 @@ type Props = { ticket: SupportTicket; refresh: () => void; operator?: boolean }
 
 export default function TicketHistory({ ticket, refresh, operator = false }: Props) {
   const [open, setOpen] = useState(ticket.live || operator)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(operator && !ticket.agentId ? 'Вітаю! Дякуємо за звернення. Вже перевіряю інформацію.' : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef(false)
@@ -14,7 +14,7 @@ export default function TicketHistory({ ticket, refresh, operator = false }: Pro
   const accept = operator && !ticket.agentId
   const canReply = ticket.status !== 'closed' && (operator || ticket.live)
   const canClose = ticket.status !== 'closed' && !accept
-  const messages = accept ? ticket.messages.slice(0, 1) : ticket.messages
+  const messages = ticket.messages
   useEffect(() => {
     if (open && history.current) history.current.scrollTop = history.current.scrollHeight
   }, [open, messages.length])
@@ -30,6 +30,7 @@ export default function TicketHistory({ ticket, refresh, operator = false }: Pro
       refresh()
     } catch (e) {
       setError(apiError(e))
+      refresh()
     } finally {
       pending.current = false
       setBusy(false)
@@ -58,12 +59,12 @@ export default function TicketHistory({ ticket, refresh, operator = false }: Pro
       })}</ol> : <p>Повідомлень поки немає.</p>)}
     </div>
     {canReply && <label className="support-field">
-      {operator ? 'Відповідь оператора' : 'Повідомлення'}
+      {accept ? 'Перша відповідь надішлеться під час прийняття. Текст можна змінити.' : operator ? 'Відповідь оператора' : 'Повідомлення'}
       <textarea rows={3} maxLength={2000} disabled={busy} value={text} onChange={e => setText(e.target.value)} />
     </label>}
     <div className="queue-actions">
       {canReply && <button type="button" className="btn" disabled={busy || !text.trim()} onClick={() => send()}>
-        {accept ? 'Прийняти й відповісти' : 'Відповісти'}
+        {busy ? 'Зачекай…' : accept ? 'Прийняти й відповісти' : 'Відповісти'}
       </button>}
       {canClose && <button type="button" className="btn btn--glass" disabled={busy} onClick={() => {
         if (window.confirm('Закрити звернення? Писати в ньому більше не можна буде.')) void send(true)
