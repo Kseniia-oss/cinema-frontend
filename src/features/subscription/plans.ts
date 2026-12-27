@@ -9,7 +9,7 @@ const list = '/api/Tariff/GetAllTariffs'
 const periods = { month: 'місяць', year: 'рік', week: 'тиждень' }
 export type Draft = { title: string; description: string; price: number }
 export type Plan = Draft & {
-  id?: string; level: number; label: string; period: string
+  id?: string; currency?: string; level: number; label: string; period: string
 }
 function parse(data: unknown): Plan[] {
   if (!Array.isArray(data)) throw new Error('Невідомий формат тарифів.')
@@ -26,7 +26,7 @@ function parse(data: unknown): Plan[] {
     seen.add(id)
     names.add(title.toLowerCase())
     return {
-      id, title, period, description: String(item.description ?? ''), price: Number(item.price),
+      id, title, period, currency, description: String(item.description ?? ''), price: Number(item.price),
       level: resolveLevel(item.level ?? title) ?? 0,
       label: new Intl.NumberFormat('uk-UA', { style: 'currency', currency, minimumFractionDigits: 0 }).format(item.price),
     }

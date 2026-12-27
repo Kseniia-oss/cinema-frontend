@@ -142,7 +142,16 @@ export function readOrder(): Order | null {
     return order && ([2,3].includes(order.level) || (order.level === 0 && order.planId)) && Date.now() - order.created < 86400000 ? order : null
   } catch { return null }
 }
-export async function upgradePlan(current: Subscription, target: { id?: string; title: string; price: number }) {
+export async function getUpgradePrice(title: string, signal?: AbortSignal) {
+  const { data } = await apiClient.get('/api/Payments/upgradePrice', {
+    params: { level: title }, signal, timeout: 20000,
+  })
+  if (typeof data !== 'number' || !Number.isFinite(data) || data < 0)
+    throw new Error('Сервер не повернув коректну суму доплати.')
+  return data
+}
+
+export async function upgradePlan(current: Subscription, target: { id?: string; title: string; price: number }, amount: number) {
   const token = readSession()?.accessToken
   const sameAccount = () => {
     if (!token || token !== readSession()?.accessToken) throw new Error('Сесію змінено. Перевір тариф у профілі.')
@@ -154,6 +163,9 @@ export async function upgradePlan(current: Subscription, target: { id?: string; 
       !latest.hasAccess || latest.status !== 'active' || !latest.paidUntil || isPermanent(latest.paidUntil) ||
       latest.paidUntil !== current.paidUntil)
     throw new Error('Дані підписки змінилися. Перевір тариф і дату в профілі.')
+  if (await getUpgradePrice(target.title) !== amount)
+    throw new Error('Сума доплати змінилася. Перевір новий розрахунок перед підтвердженням.')
+  sameAccount()
   const { data } = await apiClient.post(routes.checkout, null, { params: { level: target.title } }).catch(error => {
     throw new Error('Результат переходу невідомий. Перед повторною спробою перевір профіль і платежі в Stripe.', { cause: error })
   })
