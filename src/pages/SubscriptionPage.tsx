@@ -5,7 +5,7 @@ import { refreshPlanSession } from '../features/auth/auth.api'
 import { sessionStarted } from '../features/auth/authSlice'
 import { apiError } from '../api/apiError'
 import { confirmPlan, usePlans, type Plan } from '../features/subscription/plans'
-import { isPermanent, upgradeAvailable, upgradePlan, startCheckout, getQuote, type Quote } from '../features/subscription/subscription.api'
+import { isPermanent, upgradeAvailable, upgradePlan, getUpgradePrice, startCheckout, getQuote, type Quote } from '../features/subscription/subscription.api'
 import { formatDate, useSubscription } from '../features/subscription/useSubscription'
 import './SubscriptionPage.css'
 
@@ -33,6 +33,35 @@ function Upgrade({ paidUntil, planId, busy, pay }: { paidUntil: string | null; p
     <strong>{money.format(quote.amount / 10 ** decimals)}</strong>
     <small>{formatDate(quote.periodStart)} – {formatDate(quote.periodEnd)}<br/>Дата завершення не зміниться.</small>
     <button className="btn subscription-cta" disabled={busy} onClick={() => pay(quote)}>{busy ? 'Переходимо до оплати…' : 'Перейти на Pro'}</button>
+  </div>
+}
+
+function UpgradePrice({ plan, current, until, cancel, confirm }: {
+  plan: Plan; current: string; until: string; cancel: () => void; confirm: (amount: number) => void
+}) {
+  const [amount, setAmount] = useState<number>()
+  const [error, setError] = useState(false)
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    getUpgradePrice(plan.title, controller.signal).then(value => {
+      if (!controller.signal.aborted) setAmount(value)
+    }).catch(() => { if (!controller.signal.aborted) setError(true) })
+    return () => controller.abort()
+  }, [plan.title, attempt])
+  const money = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: plan.currency || 'USD', currencyDisplay: 'code' })
+  return <div className="upgrade-box">
+    <span>{current} → {plan.title} · {plan.label} / {plan.period}</span>
+    {error ? <>
+      <p role="alert">Не вдалося отримати суму доплати. Перехід не виконано.</p>
+      <button className="btn" onClick={() => { setError(false); retry(n => n + 1) }}>Оновити розрахунок</button>
+    </> : amount === undefined ? <p role="status">Розраховуємо доплату…</p> : <>
+      <span>Доплата за період до {formatDate(until)}</span>
+      <strong role="status">{money.format(amount)}</strong>
+      <small>{amount > 0 ? 'Після підтвердження Stripe може одразу списати цю суму зі збереженої картки.' : 'Зараз доплата не потрібна.'}</small>
+      <button className="btn" onClick={() => confirm(amount)}>{amount > 0 ? 'Підтвердити перехід і доплату' : 'Підтвердити перехід'}</button>
+    </>}
+    <button className="btn btn--glass" onClick={cancel}>Скасувати</button>
   </div>
 }
 
@@ -70,7 +99,7 @@ export default function SubscriptionPage() {
     }
     catch (e) { setError(apiError(e)); setBusy(false); lock.current = false; reload(); catalog.reload() }
   }
-  async function upgrade(plan: Plan) {
+  async function upgrade(plan: Plan, amount: number) {
     if (lock.current || plan !== confirming) return
     lock.current = true
     setConfirming(undefined)
@@ -79,7 +108,7 @@ export default function SubscriptionPage() {
     setNotice('Перевіряємо зміну тарифу…')
     try {
       await confirmPlan(plan)
-      const updated = await upgradePlan(sub, plan)
+      const updated = await upgradePlan(sub, plan, amount)
       try {
         dispatch(sessionStarted(await refreshPlanSession()))
       } catch {
@@ -116,12 +145,8 @@ export default function SubscriptionPage() {
           if (confirming !== plan) return <button className="btn btn--glass" disabled={busy} onClick={() => {
             setConfirming(plan); setError(''); setNotice('')
           }}>Перейти на {plan.title}</button>
-          return <div className="upgrade-box">
-            <span>{sub.planName} → {plan.title} · {plan.label} / {plan.period}</span>
-            <small>Це повна ціна тарифу. Точна доплата за залишок періоду до {formatDate(sub.paidUntil)} заздалегідь невідома. Stripe може одразу списати її зі збереженої картки.</small>
-            <button className="btn" disabled={busy} onClick={() => upgrade(plan)}>Підтвердити перехід і доплату</button>
-            <button className="btn btn--glass" disabled={busy} onClick={() => setConfirming(undefined)}>Скасувати</button>
-          </div>
+          return <UpgradePrice key={id} plan={plan} current={sub.planName} until={sub.paidUntil}
+            cancel={() => setConfirming(undefined)} confirm={amount => upgrade(plan, amount)} />
         }
       }
       return <Link className="btn btn--glass" to="/profile">Моя підписка</Link>

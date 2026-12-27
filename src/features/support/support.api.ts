@@ -13,6 +13,7 @@ export interface SupportTicket {
   messages: TicketMessage[]
   agentId: string
   live: boolean
+  priority?: string
 }
 export const STATUS_LABELS: Record<TicketStatus, string> = { open: 'Відкрито', answered: 'Є відповідь', closed: 'Закрито', unknown: 'Статус не вказано' }
 const str = (v: unknown) => typeof v === 'string' ? v.trim() : ''
@@ -26,6 +27,13 @@ function readStatus(v: unknown): TicketStatus {
 function fromSupport(m: Record<string, unknown>, operatorId: unknown) {
   return m?.isOperator === true || ['operator', 'support', 'agent'].includes(str(m?.senderRole).toLowerCase())
     || (operatorId != null && m?.senderId != null && String(m.senderId) === String(operatorId))
+}
+
+function readPriority(value: unknown) {
+  const levels = ['Спам', 'Низький', 'Середній', 'Високий']
+  const key = String(value).trim().toLowerCase()
+  const index = /^[0-3]$/.test(key) ? Number(key) : ['spam', 'low', 'medium', 'high'].indexOf(key)
+  return levels[index]
 }
 
 function ticket(raw: unknown, open = false): SupportTicket {
@@ -42,6 +50,7 @@ function ticket(raw: unknown, open = false): SupportTicket {
   const closed = r.isOpen === false || r.closedAt || r.isClosed === true || state === 'closed'
   const answered = latest ? latest.support : r.lastReply || r.answer || r.response
   return { id: String(id), subject: str(r.subject ?? r.topic ?? r.title) || 'Без теми', messages, agentId: operatorId,
+    priority: readPriority(r.ticketPriority ?? r.priority),
     live: Number(r.conversationType) === 1 || str(r.conversationType).toLowerCase() === 'livechat',
     status: closed ? 'closed' : answered ? 'answered' : (open || r.isOpen === true) && state === 'unknown' ? 'open' : state,
     createdAt: date && Number.isFinite(Date.parse(date)) ? date : null,

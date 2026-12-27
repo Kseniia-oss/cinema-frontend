@@ -34,3 +34,8 @@
   .support-list-head h1 { font-size: 24px; }
   .queue-actions .btn { flex: 1 1 auto; }
 }
+
+.ticket-priority { font-weight:600; padding:5px 10px; border-radius:999px; background:#ffffff15 }
+.ticket-priority[data-priority="Високий"] { color:#ffb8bc; background:#dc454b35 }
+.ticket-priority[data-priority="Середній"] { color:#ffe299; background:#b37f253b }
+.ticket-priority[data-priority="Низький"] { color:#afffda; background:#38906938 }

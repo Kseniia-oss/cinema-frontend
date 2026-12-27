@@ -42,6 +42,7 @@ export default function TicketHistory({ ticket, refresh, operator = false }: Pro
       <span className={'support-status support-status--' + ticket.status}>{STATUS_LABELS[ticket.status]}</span>
     </div>
     <div className="ticket-meta">
+      {ticket.priority && <span className="ticket-priority" data-priority={ticket.priority}>Пріоритет: {ticket.priority}</span>}
       {ticket.live ? 'Живий чат' : 'Електронна пошта'}
       {ticket.createdAt && <time dateTime={ticket.createdAt}>{new Date(ticket.createdAt).toLocaleDateString('uk-UA')}</time>}
     </div>
